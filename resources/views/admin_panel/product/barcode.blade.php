@@ -293,7 +293,12 @@
             </div>
             <div class="barcode-wrap">
                 @if(!empty($variant['barcode']))
-                    <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($variant['barcode'], 'C128', 2, 30) }}" alt="{{ $variant['barcode'] }}" class="barcode-img">
+                    @php
+                        $bCode = $variant['barcode'];
+                        $bImg = DNS1D::getBarcodePNG($bCode, 'C128', 2, 30);
+                        $bSrc = $bImg ? ('data:image/png;base64,' . $bImg) : ('data:image/svg+xml;base64,' . base64_encode(DNS1D::getBarcodeSVG($bCode, 'C128', 2, 30)));
+                    @endphp
+                    <img src="{{ $bSrc }}" alt="{{ $bCode }}" class="barcode-img">
                 @else
                     <span style="color:#ef4444;font-size:10px;">No barcode</span>
                 @endif
@@ -319,7 +324,11 @@
             <div class="barcode-wrap">
                 @php $fallbackCode = $product->barcode_path ?: $product->item_code; @endphp
                 @if(!empty($fallbackCode))
-                    <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($fallbackCode, 'C128', 2, 30) }}" alt="{{ $fallbackCode }}" class="barcode-img">
+                    @php
+                        $fImg = DNS1D::getBarcodePNG($fallbackCode, 'C128', 2, 30);
+                        $fSrc = $fImg ? ('data:image/png;base64,' . $fImg) : ('data:image/svg+xml;base64,' . base64_encode(DNS1D::getBarcodeSVG($fallbackCode, 'C128', 2, 30)));
+                    @endphp
+                    <img src="{{ $fSrc }}" alt="{{ $fallbackCode }}" class="barcode-img">
                 @else
                     <span style="color:#ef4444;font-size:10px;">No barcode</span>
                 @endif

@@ -740,8 +740,14 @@ class ProductController extends Controller
 
         // When called via AJAX (no ID) → return JSON with a generated barcode number/image
         $barcodeNumber = $request->filled('code') ? $request->code : rand(100000000000, 999999999999);
-        $barcodePNG    = (new DNS1D)->getBarcodePNG($barcodeNumber, 'C39', 3, 50);
-        $barcodeImage  = 'data:image/png;base64,' . $barcodePNG;
+        $dns           = new DNS1D();
+        $barcodePNG    = $dns->getBarcodePNG($barcodeNumber, 'C39', 3, 50);
+        if ($barcodePNG) {
+            $barcodeImage = 'data:image/png;base64,' . $barcodePNG;
+        } else {
+            $barcodeSVG   = $dns->getBarcodeSVG($barcodeNumber, 'C39', 3, 50);
+            $barcodeImage = 'data:image/svg+xml;base64,' . base64_encode($barcodeSVG);
+        }
 
         return response()->json([
             'barcode_number' => $barcodeNumber,
