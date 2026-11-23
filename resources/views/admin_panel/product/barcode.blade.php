@@ -389,26 +389,129 @@
 </div>
 
 <script>
-function printAll() {
-    document.body.classList.remove('print-selective-mode');
-    document.querySelectorAll('.barcode-card').forEach(c => c.classList.remove('printing-this'));
-    window.print();
+function printLabelsHtml(labelsArray) {
+    if (!labelsArray || labelsArray.length === 0) return;
+
+    let iframe = document.getElementById('barcode_print_frame');
+    if (!iframe) {
+        iframe = document.createElement('iframe');
+        iframe.id = 'barcode_print_frame';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+    }
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Print Barcodes</title>
+            <style>
+                @page {
+                    size: auto;
+                    margin: 0mm;
+                }
+                * {
+                    box-sizing: border-box;
+                    margin: 0;
+                    padding: 0;
+                    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+                }
+                html, body {
+                    margin: 0;
+                    padding: 0;
+                    background: #fff;
+                    width: 100%;
+                }
+                .print-label-item {
+                    width: 100%;
+                    max-width: 50mm;
+                    margin: 0 auto;
+                    padding: 1.5mm 1mm;
+                    text-align: center;
+                    page-break-after: always;
+                    break-after: page;
+                    page-break-inside: avoid;
+                    break-inside: avoid;
+                    overflow: hidden;
+                }
+                .print-label-item:last-child {
+                    page-break-after: auto;
+                    break-after: auto;
+                }
+                .product-name {
+                    font-size: 11px;
+                    font-weight: 700;
+                    line-height: 1.15;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    color: #000;
+                    margin-bottom: 1px;
+                }
+                .variant-info {
+                    font-size: 9px;
+                    font-weight: 600;
+                    line-height: 1.1;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    color: #000;
+                    margin-bottom: 1.5px;
+                }
+                .barcode-wrap {
+                    margin: 1mm auto;
+                    width: 100%;
+                    text-align: center;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                }
+                .barcode-wrap img, .barcode-img {
+                    display: block;
+                    margin: 0 auto;
+                    max-width: 95%;
+                    height: 13mm;
+                    object-fit: contain;
+                    image-rendering: pixelated;
+                    image-rendering: -webkit-optimize-contrast;
+                }
+                .barcode-number {
+                    font-size: 10px;
+                    font-weight: 700;
+                    letter-spacing: 1px;
+                    line-height: 1;
+                    color: #000;
+                    margin-top: 1px;
+                }
+            </style>
+        </head>
+        <body>
+            ${labelsArray.map(html => `<div class="print-label-item">${html}</div>`).join('')}
+        </body>
+        </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+    }, 250);
 }
 
 function printSingleCard(cardId) {
     const targetCard = document.getElementById(cardId);
     if (!targetCard) return;
-
-    document.querySelectorAll('.barcode-card').forEach(c => c.classList.remove('printing-this'));
-    targetCard.classList.add('printing-this');
-    document.body.classList.add('print-selective-mode');
-
-    window.print();
-
-    setTimeout(() => {
-        document.body.classList.remove('print-selective-mode');
-        targetCard.classList.remove('printing-this');
-    }, 500);
+    const label = targetCard.querySelector('.label');
+    if (!label) return;
+    printLabelsHtml([label.innerHTML]);
 }
 
 function toggleSelectAll(masterCheckbox) {
@@ -431,23 +534,29 @@ function printSelected() {
         alert('Please select at least one barcode to print!');
         return;
     }
-
-    document.querySelectorAll('.barcode-card').forEach(c => c.classList.remove('printing-this'));
-
+    const htmls = [];
     checked.forEach(cb => {
         const card = document.getElementById(cb.value);
         if (card) {
-            card.classList.add('printing-this');
+            const label = card.querySelector('.label');
+            if (label) htmls.push(label.innerHTML);
         }
     });
+    printLabelsHtml(htmls);
+}
 
-    document.body.classList.add('print-selective-mode');
-    window.print();
-
-    setTimeout(() => {
-        document.body.classList.remove('print-selective-mode');
-        document.querySelectorAll('.barcode-card').forEach(c => c.classList.remove('printing-this'));
-    }, 500);
+function printAll() {
+    const cards = document.querySelectorAll('.barcode-card');
+    const htmls = [];
+    cards.forEach(card => {
+        const label = card.querySelector('.label');
+        if (label) htmls.push(label.innerHTML);
+    });
+    if (htmls.length === 0) {
+        alert('No barcodes to print!');
+        return;
+    }
+    printLabelsHtml(htmls);
 }
 </script>
 
