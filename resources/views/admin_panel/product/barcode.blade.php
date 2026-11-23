@@ -203,7 +203,7 @@
 
         @media print {
             @page {
-                /* size: 50.8mm 55.0mm; */
+                size: auto;
                 margin: 0mm;
             }
             html, body {
@@ -217,40 +217,72 @@
             }
             .grid {
                 display: block !important;
-                gap: 0 !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 width: 100% !important;
             }
             .barcode-card {
-                margin: 0 auto !important;
+                margin: 0 !important;
                 padding: 0 !important;
                 width: 100% !important;
                 page-break-after: always;
                 page-break-inside: avoid;
+                break-inside: avoid;
+                break-after: page;
                 display: block !important;
-                text-align: center !important;
+            }
+            .barcode-card:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
             .label {
                 border: none !important;
                 box-shadow: none !important;
                 margin: 0 auto !important;
-                padding: 2mm 0 !important;
+                padding: 1mm 1mm !important;
                 width: 100% !important;
                 max-width: 50mm !important;
                 text-align: center !important;
                 page-break-inside: avoid;
+                break-inside: avoid;
+                overflow: hidden !important;
+            }
+            .product-name {
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                margin-bottom: 1px !important;
+                color: #000 !important;
+            }
+            .variant-info {
+                font-size: 9px !important;
+                font-weight: 600 !important;
+                margin-bottom: 1px !important;
+                color: #000 !important;
             }
             .barcode-wrap {
                 margin: 1mm auto !important;
                 width: 100% !important;
                 text-align: center !important;
-                display: block !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: center !important;
             }
             .barcode-wrap img, .barcode-img {
                 display: block !important;
                 margin: 0 auto !important;
-                max-width: 90% !important;
+                max-width: 95% !important;
+                height: 14mm !important;
+                object-fit: contain !important;
+                image-rendering: -webkit-optimize-contrast !important;
+                image-rendering: pixelated !important;
+            }
+            .barcode-number {
+                font-size: 10px !important;
+                font-weight: 700 !important;
+                letter-spacing: 1px !important;
+                margin-top: 1px !important;
+                margin-bottom: 1px !important;
+                color: #000 !important;
             }
 
             /* Single or Selected print mode */
@@ -260,6 +292,13 @@
             body.print-selective-mode .barcode-card.printing-this {
                 display: block !important;
                 page-break-after: always;
+                break-after: page;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            body.print-selective-mode .barcode-card.printing-this:last-of-type {
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
         }
     </style>
