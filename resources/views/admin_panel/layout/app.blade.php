@@ -20,12 +20,19 @@
         /* Base Submenu Styling */
         .nav-item .submenu,
         .mega-menu .submenu {
+            display: none;
             background: #ffffff;
             padding: 12px;
             border-radius: 8px;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04);
             border: 1px solid #eef2f6;
             z-index: 1050;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:hover > .submenu {
+            display: block;
+            visibility: visible;
+            opacity: 1;
         }
 
         .mega-menu .category-heading {
