@@ -1024,7 +1024,13 @@
                                                     @can('sales.create')
                                                         <li><a href="{{ route('pos.index') }}"><i class="fas fa-cash-register"></i>
                                                                 POS System</a></li>
+                                                        <li><a href="{{ route('sale.exchange.create') }}"><i class="fas fa-exchange-alt"></i>
+                                                                Exchange</a></li>
                                                     @endcan
+                                                    @canany(['sales.view', 'sales.view_own'])
+                                                        <li><a href="{{ route('sale.exchange.index') }}"><i class="fas fa-history"></i>
+                                                                Exchange History</a></li>
+                                                    @endcanany
                                                     @can('customers.view')
                                                         <li><a href="{{ url('customers') }}"><i class="fas fa-user"></i>
                                                                 Customer</a></li>

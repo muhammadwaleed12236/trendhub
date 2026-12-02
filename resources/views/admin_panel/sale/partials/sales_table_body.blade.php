@@ -41,10 +41,17 @@
 
         $collected = $sale->cash - $sale->change;
         $refunded = 0;
+        $creditedExchange = 0;
         if (isset($isExchange) && $isExchange && $collected <= 0) {
             $refundPayment = \App\Models\CustomerPayment::where('note', 'Refund Paid for POS Exchange #'.$sale->invoice_no)->first();
             if ($refundPayment) {
                 $refunded = $refundPayment->amount;
+            } else {
+                $saleExchange = \App\Models\SaleExchange::where('replacement_sale_id', $sale->id)->first();
+                if ($saleExchange) {
+                    $refunded = (float)$saleExchange->refund_amount;
+                    $creditedExchange = (float)$saleExchange->credit_amount;
+                }
             }
         }
     @endphp
@@ -102,6 +109,8 @@
                     Rs. {{ number_format($collected, 2) }}
                 @elseif ($refunded > 0)
                     <span class="text-danger">-Rs. {{ number_format($refunded, 2) }}</span>
+                @elseif ($creditedExchange > 0)
+                    <span class="text-warning">-Rs. {{ number_format($creditedExchange, 2) }} (Cr)</span>
                 @else
                     Rs. 0.00
                 @endif
@@ -178,6 +187,11 @@
                     @if ($sale->sale_status !== 'returned')
                         @can('sales.create')
                             <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-info" href="{{ route('sale.exchange.create', ['sale_id' => $sale->id]) }}">
+                                    <i class="fas fa-exchange-alt fa-fw"></i> Exchange Suit
+                                </a>
+                            </li>
                             <li>
                                 <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger" href="{{ route('sale.return.show', $sale->id) }}">
                                     <i class="fas fa-undo fa-fw"></i> Return Sale
@@ -268,6 +282,9 @@
 
                     @if ($sale->sale_status !== 'returned')
                         @can('sales.create')
+                            <a href="{{ route('sale.exchange.create', ['sale_id' => $sale->id]) }}" class="btn btn-sm btn-outline-info fw-bold" style="border-radius: 8px;">
+                                <i class="fas fa-exchange-alt me-1"></i> Exchange
+                            </a>
                             <a href="{{ route('sale.return.show', $sale->id) }}" class="btn btn-sm btn-outline-danger fw-bold" style="border-radius: 8px;">
                                 <i class="fas fa-undo me-1"></i> Return
                             </a>

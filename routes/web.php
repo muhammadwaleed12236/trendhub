@@ -362,6 +362,16 @@ Route::middleware('auth')->group(function () {
     Route::get('sale/return/{id}', [App\Http\Controllers\SaleReturnController::class, 'showReturnForm'])->middleware('permission:sales.create')->name('sale.return.show');
     Route::post('sale/return/store', [App\Http\Controllers\SaleReturnController::class, 'processSaleReturn'])->middleware('permission:sales.create')->name('sale.return.store');
 
+    // Suit Exchange Routes
+    Route::get('sale/exchange', [App\Http\Controllers\SaleExchangeController::class, 'index'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.index');
+    Route::get('sale/exchange/create', [App\Http\Controllers\SaleExchangeController::class, 'create'])->middleware('permission:sales.create')->name('sale.exchange.create');
+    Route::get('sale/exchange/search-products', [App\Http\Controllers\SaleExchangeController::class, 'searchProducts'])->middleware('permission:sales.create')->name('sale.exchange.search_products');
+    Route::get('sale/exchange/get-invoices/{customer_id}', [App\Http\Controllers\SaleExchangeController::class, 'getCustomerInvoices'])->middleware('permission:sales.create')->name('sale.exchange.invoices_by_customer');
+    Route::get('sale/exchange/get-invoice-items/{sale_id}', [App\Http\Controllers\SaleExchangeController::class, 'getInvoiceItems'])->middleware('permission:sales.create')->name('sale.exchange.invoice_items');
+    Route::post('sale/exchange/store', [App\Http\Controllers\SaleExchangeController::class, 'store'])->middleware('permission:sales.create')->name('sale.exchange.store');
+    Route::get('sale/exchange/{id}/view', [App\Http\Controllers\SaleExchangeController::class, 'show'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.view');
+    Route::get('sale/exchange/{id}/print', [App\Http\Controllers\SaleExchangeController::class, 'printVoucher'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.print');
+
     Route::get('/sales/{id}/invoice', [SaleController::class, 'saleinvoice'])->middleware('permission:sales.view|sales.view_own')->name('sales.invoice');
     Route::get('/sales/{id}/edit', [SaleController::class, 'saleedit'])->middleware('permission:sales.edit')->name('sales.edit');
     Route::put('/sales/{id}', [SaleController::class, 'updatesale'])->middleware('permission:sales.edit')->name('sales.update');
