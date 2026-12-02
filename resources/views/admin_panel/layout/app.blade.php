@@ -9,341 +9,6 @@
 <html class="no-js" lang="zxx">
 
 <head>
-    <style>
-        /* =========================================================
-           ERP Mega Menu & Navbar Responsive Styling
-           ========================================================= */
-        .rt_nav_header.horizontal-layout .nav-bottom {
-            position: relative;
-        }
-
-        /* Base Submenu Styling */
-        .nav-item .submenu,
-        .mega-menu .submenu {
-            background: #ffffff;
-            padding: 12px;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04);
-            border: 1px solid #eef2f6;
-            z-index: 1050;
-        }
-
-        .mega-menu .category-heading {
-            font-size: 13px;
-            font-weight: 700;
-            color: #2563eb;
-            margin-bottom: 8px;
-            padding-bottom: 6px;
-            border-bottom: 1.5px solid #f1f5f9;
-            text-transform: capitalize;
-            letter-spacing: 0.2px;
-        }
-
-        .nav-item .submenu-item li,
-        .mega-menu .submenu-item li {
-            margin-bottom: 3px;
-            list-style: none;
-        }
-
-        .nav-item .submenu-item li a,
-        .mega-menu .submenu-item li a {
-            display: flex;
-            align-items: center;
-            font-size: 14px;
-            font-weight: 500;
-            color: #475569;
-            padding: 5px 8px;
-            border-radius: 6px;
-            transition: all 0.18s ease;
-            text-decoration: none;
-            white-space: nowrap;
-        }
-
-        .nav-item .submenu-item li a i,
-        .mega-menu .submenu-item li a i {
-            font-size: 13px;
-            margin-right: 8px;
-            color: #3b82f6;
-            min-width: 18px;
-            text-align: center;
-            transition: color 0.18s ease;
-        }
-
-        .nav-item .submenu-item li a:hover,
-        .mega-menu .submenu-item li a:hover {
-            background: #eff6ff;
-            color: #1d4ed8;
-            font-weight: 600;
-            padding-left: 10px;
-        }
-
-        .nav-item .submenu-item li a:hover i,
-        .mega-menu .submenu-item li a:hover i {
-            color: #1d4ed8;
-        }
-
-        /* Desktop Mega Menu & Single-Line Navigation */
-        @media (min-width: 992px) {
-            .rt_nav_header.horizontal-layout {
-                position: relative !important;
-                z-index: 1020 !important;
-                width: 100% !important;
-                margin-bottom: 0 !important;
-                padding-bottom: 0 !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom,
-            .rt_nav_header.horizontal-layout.fixed-on-scroll .nav-bottom {
-                position: relative !important;
-                top: auto !important;
-                left: auto !important;
-                right: auto !important;
-                z-index: 1020 !important;
-                width: 100% !important;
-                background: #ffffff !important;
-                border-bottom: 1px solid #eef2f6 !important;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
-                height: 48px !important;
-                padding: 0 !important;
-            }
-
-            .rt_nav_header.horizontal-layout.fixed-on-scroll {
-                padding-bottom: 0 !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .container-fluid {
-                padding: 0 16px !important;
-                max-width: 100% !important;
-                height: 48px !important;
-                display: flex !important;
-                align-items: center !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation {
-                display: flex !important;
-                flex-wrap: nowrap !important; /* STRICT SINGLE LINE: Never wrap to second line */
-                align-items: center !important;
-                justify-content: center !important;
-                margin: 0 auto !important;
-                padding: 0 !important;
-                list-style: none !important;
-                width: 100% !important;
-                height: 48px !important;
-            }
-
-            /* HIDE mobile profile and logout on desktop completely */
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.d-lg-none {
-                display: none !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) {
-                flex: 0 0 auto !important;
-                white-space: nowrap !important;
-                position: relative !important;
-                border: none !important;
-                height: 48px !important;
-                display: flex !important;
-                align-items: center !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link {
-                display: inline-flex !important;
-                align-items: center !important;
-                padding: 0 10px !important;
-                height: 48px !important;
-                font-size: 13.5px !important;
-                font-weight: 600 !important;
-                color: #334155 !important;
-                line-height: 48px !important;
-                white-space: nowrap !important;
-                text-decoration: none !important;
-                transition: color 0.15s ease, background 0.15s ease !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link:hover {
-                color: #2563eb !important;
-                background: rgba(37, 99, 235, 0.04) !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu_icon {
-                margin-right: 6px !important;
-                font-size: 13.5px !important;
-                color: #64748b !important;
-                min-width: 15px !important;
-                text-align: center !important;
-                transition: color 0.15s ease !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .nav-link .menu_icon {
-                color: #2563eb !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-title {
-                font-size: 13.5px !important;
-                font-weight: 600 !important;
-                white-space: nowrap !important;
-                letter-spacing: -0.1px !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-arrow {
-                margin-left: 5px !important;
-                font-size: 10px !important;
-                color: #94a3b8 !important;
-                display: inline-block !important;
-                transition: transform 0.2s ease, color 0.15s ease !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .nav-link .menu-arrow {
-                color: #2563eb !important;
-                transform: rotate(-180deg) !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .submenu {
-                display: block !important;
-                visibility: visible !important;
-                opacity: 1 !important;
-                pointer-events: auto !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.mega-menu {
-                position: static !important;
-            }
-
-            .mega-menu .submenu {
-                position: absolute !important;
-                top: 100% !important;
-                left: 50% !important;
-                transform: translateX(-50%) !important;
-                width: max-content !important;
-                max-width: 98vw !important;
-                right: auto !important;
-                padding: 16px 20px !important;
-                border-radius: 10px !important;
-                box-shadow: 0 14px 35px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04) !important;
-                border: 1px solid #eef2f6 !important;
-            }
-
-            .mega-menu .col-group-wrapper {
-                display: flex !important;
-                flex-wrap: nowrap !important;
-                gap: 0 !important;
-                margin: 0 !important;
-                align-items: stretch !important;
-            }
-
-            .mega-menu .col-group {
-                width: 215px !important;
-                flex: 0 0 215px !important;
-                min-width: 215px !important;
-                max-width: 215px !important;
-                padding: 0 16px !important;
-                border-right: 1px solid #f1f5f9 !important;
-                margin: 0 !important;
-            }
-
-            .mega-menu .col-group:last-child {
-                border-right: none !important;
-            }
-
-            /* Regular Submenu Right Alignment for last items to prevent screen overflow */
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:nth-last-child(-n+4):not(.mega-menu) .submenu {
-                left: auto !important;
-                right: 0 !important;
-            }
-        }
-
-        /* Compact screens (992px to 1320px): tighter spacing so all 8 items fit comfortably on 1 line */
-        @media (min-width: 992px) and (max-width: 1320px) {
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link {
-                padding: 0 6.5px !important;
-                font-size: 12.5px !important;
-            }
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu_icon {
-                margin-right: 4px !important;
-                font-size: 12px !important;
-            }
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-title {
-                font-size: 12.5px !important;
-            }
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-arrow {
-                margin-left: 3px !important;
-                font-size: 9px !important;
-            }
-        }
-
-        /* Mobile / Tablet Responsive Navigation */
-        @media (max-width: 767.98px) {
-            .rt_nav_header.horizontal-layout .nav-bottom.header-toggled {
-                display: block;
-                max-height: calc(100vh - 70px);
-                overflow-y: auto;
-                padding: 10px 15px;
-                background: #ffffff;
-                border-bottom: 2px solid #e2e8f0;
-                box-shadow: 0 10px 20px rgba(0,0,0,0.08);
-            }
-
-            .mega-menu {
-                position: relative !important;
-            }
-
-            .mega-menu .submenu {
-                position: relative !important;
-                top: 0 !important;
-                left: 0 !important;
-                transform: none !important;
-                width: 100% !important;
-                max-width: 100% !important;
-                box-shadow: none !important;
-                border: none !important;
-                padding: 6px 12px !important;
-                background: #f8fafc !important;
-                border-radius: 6px !important;
-            }
-
-            .mega-menu .col-group-wrapper {
-                display: flex !important;
-                flex-direction: column !important;
-                gap: 10px !important;
-                margin: 0 !important;
-            }
-
-            .mega-menu .col-group {
-                width: 100% !important;
-                max-width: 100% !important;
-                border-right: none !important;
-                border-bottom: 1px solid #e2e8f0 !important;
-                padding: 0 0 8px 0 !important;
-                margin: 0 !important;
-            }
-
-            .mega-menu .col-group:last-child {
-                border-bottom: none !important;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item {
-                display: block;
-                width: 100%;
-                border-bottom: 1px solid #f1f5f9;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link {
-                padding: 12px 6px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            }
-
-            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu {
-                position: relative;
-                top: 0;
-                box-shadow: none;
-                background: #f8fafc;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }
-        }
-    </style>
     <!--=========================*
                 Met Data
     *===========================-->
@@ -536,20 +201,449 @@
             }
         }
 
-        /* Fix Navigation Overlapping Page Content Universally */
+        /* =========================================================
+           ERP Mega Menu & Navbar Bulletproof Styling (Overrides style.css)
+           ========================================================= */
         .rt_nav_header.horizontal-layout {
             position: relative !important;
-            z-index: 1020 !important;
+            z-index: 1030 !important;
             margin-bottom: 0 !important;
+            padding-bottom: 0 !important;
             width: 100% !important;
         }
 
-        /* Universal App Page Body - Generous Top Clearance Without Overlap */
+        .rt_nav_header.horizontal-layout .nav-bottom {
+            position: relative !important;
+            top: auto !important;
+            left: auto !important;
+            right: auto !important;
+            width: 100% !important;
+            background: #ffffff !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+            z-index: 1025 !important;
+            overflow: visible !important;
+        }
+
+        /* Kill conflicting template keyframe animation on submenus */
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu {
+            animation: none !important;
+            -webkit-animation: none !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.05) !important;
+            z-index: 1050 !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul,
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.mega-menu) .submenu ul {
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            list-style: none !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li {
+            margin: 0 0 2px 0 !important;
+            padding: 0 !important;
+            list-style: none !important;
+            display: block !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li:last-child {
+            margin-bottom: 0 !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li a {
+            display: flex !important;
+            align-items: center !important;
+            gap: 9px !important;
+            font-size: 13.5px !important;
+            font-weight: 500 !important;
+            color: #334155 !important;
+            padding: 8px 12px !important;
+            margin: 0 !important;
+            border-radius: 7px !important;
+            text-decoration: none !important;
+            white-space: nowrap !important;
+            line-height: 1.35 !important;
+            transition: background-color 0.15s ease, color 0.15s ease, padding-left 0.15s ease !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li a i {
+            font-size: 13px !important;
+            color: #3b82f6 !important;
+            width: 18px !important;
+            min-width: 18px !important;
+            text-align: center !important;
+            margin: 0 !important;
+            flex-shrink: 0 !important;
+            transition: color 0.15s ease !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li a:hover,
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li.active a {
+            background: #eff6ff !important;
+            color: #1d4ed8 !important;
+            font-weight: 600 !important;
+            padding-left: 15px !important;
+        }
+
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li a:hover i,
+        .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu ul li.active a i {
+            color: #1d4ed8 !important;
+        }
+
+        .mega-menu .category-heading {
+            font-size: 12.5px !important;
+            font-weight: 700 !important;
+            color: #2563eb !important;
+            margin: 0 0 8px 0 !important;
+            padding: 0 0 6px 0 !important;
+            border-bottom: 1.5px solid #f1f5f9 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.4px !important;
+            text-align: left !important;
+        }
+
+        /* Desktop Horizontal Navigation (>= 992px) */
+        @media (min-width: 992px) {
+            .rt_nav_header.horizontal-layout .nav-bottom,
+            .rt_nav_header.horizontal-layout.fixed-on-scroll .nav-bottom {
+                display: block !important;
+                height: 48px !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+
+            .rt_nav_header.horizontal-layout.fixed-on-scroll {
+                padding-bottom: 0 !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .container-fluid {
+                padding: 0 16px !important;
+                max-width: 100% !important;
+                height: 48px !important;
+                display: flex !important;
+                align-items: center !important;
+                overflow: visible !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 2px !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                list-style: none !important;
+                width: 100% !important;
+                height: 48px !important;
+                overflow: visible !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.d-lg-none {
+                display: none !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) {
+                flex: 0 0 auto !important;
+                white-space: nowrap !important;
+                position: relative !important;
+                border: none !important;
+                height: 48px !important;
+                display: flex !important;
+                align-items: center !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link {
+                display: inline-flex !important;
+                align-items: center !important;
+                padding: 0 12px !important;
+                height: 48px !important;
+                font-size: 13.5px !important;
+                font-weight: 600 !important;
+                color: #334155 !important;
+                line-height: 1 !important;
+                white-space: nowrap !important;
+                text-decoration: none !important;
+                border-bottom: 2.5px solid transparent !important;
+                transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .nav-link,
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none).active > .nav-link {
+                color: #2563eb !important;
+                background: rgba(37, 99, 235, 0.05) !important;
+                border-bottom-color: #2563eb !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu_icon {
+                margin-right: 6px !important;
+                font-size: 13px !important;
+                color: #64748b !important;
+                min-width: 15px !important;
+                text-align: center !important;
+                transition: color 0.15s ease !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .nav-link .menu_icon,
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none).active > .nav-link .menu_icon {
+                color: #2563eb !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-title {
+                font-size: 13.5px !important;
+                font-weight: 600 !important;
+                white-space: nowrap !important;
+                letter-spacing: -0.1px !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-arrow {
+                margin-left: 5px !important;
+                font-size: 10px !important;
+                color: #94a3b8 !important;
+                display: inline-block !important;
+                transition: transform 0.2s ease, color 0.15s ease !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none):hover > .nav-link .menu-arrow {
+                color: #2563eb !important;
+                transform: rotate(-180deg) !important;
+            }
+
+            /* Invisible hover bridge so moving mouse down into dropdown never loses :hover */
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .submenu::before {
+                content: "" !important;
+                position: absolute !important;
+                top: -12px !important;
+                left: 0 !important;
+                right: 0 !important;
+                height: 12px !important;
+                background: transparent !important;
+            }
+
+            /* Regular Submenu: Flush to bottom of nav, compact padding, zero dead gap */
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.mega-menu) > .submenu {
+                position: absolute !important;
+                top: 100% !important;
+                left: 0 !important;
+                right: auto !important;
+                margin-top: 2px !important;
+                padding: 8px !important;
+                min-width: 220px !important;
+                width: max-content !important;
+                max-width: 300px !important;
+                display: block !important;
+                opacity: 0 !important;
+                visibility: hidden !important;
+                pointer-events: none !important;
+                transform: translateY(6px) !important;
+                transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.mega-menu) > .submenu.submenu-align-right {
+                left: auto !important;
+                right: 0 !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.mega-menu):hover > .submenu,
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.mega-menu):focus-within > .submenu {
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
+                transform: translateY(0) !important;
+            }
+
+            /* Mega Menu: Flush, centered, never jumps horizontally */
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.mega-menu {
+                position: static !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.mega-menu > .submenu {
+                position: absolute !important;
+                top: 100% !important;
+                left: 50% !important;
+                right: auto !important;
+                margin-top: 2px !important;
+                width: max-content !important;
+                max-width: calc(100vw - 24px) !important;
+                padding: 16px 18px !important;
+                display: block !important;
+                opacity: 0 !important;
+                visibility: hidden !important;
+                pointer-events: none !important;
+                transform: translateX(-50%) translateY(6px) !important;
+                transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease !important;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.mega-menu:hover > .submenu,
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.mega-menu:focus-within > .submenu {
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
+                transform: translateX(-50%) translateY(0) !important;
+            }
+
+            .mega-menu .col-group-wrapper {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                gap: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                align-items: stretch !important;
+            }
+
+            .mega-menu .col-group {
+                width: 215px !important;
+                flex: 0 0 215px !important;
+                min-width: 215px !important;
+                max-width: 215px !important;
+                padding: 0 14px !important;
+                border-right: 1px solid #f1f5f9 !important;
+                margin: 0 !important;
+            }
+
+            .mega-menu .col-group:first-child {
+                padding-left: 4px !important;
+            }
+
+            .mega-menu .col-group:last-child {
+                border-right: none !important;
+                padding-right: 4px !important;
+            }
+        }
+
+        /* Compact Desktops (992px - 1320px): keep all 8 items crisp on 1 line */
+        @media (min-width: 992px) and (max-width: 1320px) {
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link {
+                padding: 0 8px !important;
+                font-size: 12.5px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu_icon {
+                margin-right: 4px !important;
+                font-size: 12px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-title {
+                font-size: 12.5px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-arrow {
+                margin-left: 3px !important;
+                font-size: 9px !important;
+            }
+            .mega-menu .col-group {
+                width: 195px !important;
+                flex: 0 0 195px !important;
+                min-width: 195px !important;
+                max-width: 195px !important;
+                padding: 0 10px !important;
+            }
+        }
+
+        @media (min-width: 992px) and (max-width: 1120px) {
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link {
+                padding: 0 5.5px !important;
+                font-size: 12px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu-title {
+                font-size: 12px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item:not(.d-lg-none) > .nav-link .menu_icon {
+                display: none !important;
+            }
+        }
+
+        /* Unified Mobile & Tablet Drawer Navigation (<= 991.98px) */
+        @media (max-width: 991.98px) {
+            .rt_nav_header.horizontal-layout .nav-bottom {
+                display: none !important;
+                height: auto !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom.header-toggled {
+                display: block !important;
+                max-height: calc(100vh - 66px) !important;
+                overflow-y: auto !important;
+                padding: 10px 14px !important;
+                background: #ffffff !important;
+                border-bottom: 2px solid #e2e8f0 !important;
+                box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1) !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .container-fluid {
+                padding: 0 !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation {
+                display: block !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item {
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+                position: relative !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link {
+                padding: 12px 8px !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+                font-size: 14px !important;
+                font-weight: 600 !important;
+                color: #1e293b !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link .menu-arrow {
+                margin-left: auto !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu {
+                display: none !important;
+                position: relative !important;
+                top: 0 !important;
+                left: 0 !important;
+                right: auto !important;
+                transform: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                background: #f8fafc !important;
+                border-radius: 8px !important;
+                padding: 8px 10px !important;
+                margin-bottom: 8px !important;
+            }
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item.show-submenu > .submenu {
+                display: block !important;
+            }
+            .mega-menu .col-group-wrapper {
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 10px !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .mega-menu .col-group {
+                width: 100% !important;
+                max-width: 100% !important;
+                border-right: none !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                padding: 0 0 8px 0 !important;
+                margin: 0 !important;
+            }
+            .mega-menu .col-group:last-child {
+                border-bottom: none !important;
+                padding-bottom: 0 !important;
+            }
+        }
+
+        /* Universal App Page Body - Clean Top Clearance Without Overlap */
         .app-page-body {
             position: relative;
             width: 100%;
             min-height: calc(100vh - 120px);
-            padding-top: 50px !important;
+            padding-top: 16px !important;
             padding-bottom: 40px !important;
             box-sizing: border-box;
         }
@@ -569,13 +663,13 @@
         .cat-page,
         .brand-page,
         .erp-page {
-            padding-top: 15px !important;
+            padding-top: 10px !important;
         }
         .app-page-body > .card:first-child,
         .app-page-body > .container:first-child,
         .app-page-body > .container-fluid:first-child,
         .app-page-body > form:first-child {
-            margin-top: 15px;
+            margin-top: 6px;
         }
         .page-header {
             margin-top: 5px !important;
@@ -593,7 +687,7 @@
             z-index: 1061 !important;
             position: relative;
         }
-        @media (max-width: 991px) {
+        @media (max-width: 991.98px) {
             .rt_nav_header.horizontal-layout {
                 position: relative !important;
             }
@@ -626,34 +720,34 @@
                 <div class="container-fluid px-3 px-md-4 d-flex flex-row h-100 align-items-center justify-content-between">
                     
                     <!-- Left: Dynamic Brand Logo + Company Name Pill -->
-                    <div class="d-flex align-items-center">
+                    <div class="d-flex align-items-center" style="min-width: 0; flex-shrink: 0;">
                         @php
                             $dynCompName = \App\Models\Setting::get('company_name', 'TrendHub');
                             $init1 = strtoupper(substr($dynCompName, 0, 1));
                             $init2 = strlen($dynCompName) > 1 ? strtoupper(substr($dynCompName, 1, 1)) : '';
                         @endphp
-                        <a class="nav_logo d-flex align-items-center text-decoration-none" href="{{ url('/home') }}">
+                        <a class="nav_logo d-flex align-items-center text-decoration-none" href="{{ url('/home') }}" style="white-space: nowrap; flex-shrink: 0;">
                             <div class="header-pw-badge">
                                 <span style="color: #ffffff;">{{ $init1 }}</span><span style="color: #a1a1aa;">{{ $init2 }}</span>
                             </div>
                             <div class="d-flex flex-column text-start justify-content-center">
-                                <span style="font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.15; letter-spacing: -0.2px;">{{ $dynCompName }}</span>
-                                <span style="font-size: 10.5px; font-weight: 700; color: #a1a1aa; letter-spacing: 1px; line-height: 1;">Management</span>
+                                <span style="font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.15; letter-spacing: -0.2px; white-space: nowrap;">{{ $dynCompName }}</span>
+                                <span style="font-size: 10.5px; font-weight: 700; color: #a1a1aa; letter-spacing: 1px; line-height: 1; white-space: nowrap;">Management</span>
                             </div>
                         </a>
 
                         <!-- Company / Branch Pill -->
-                        <div class="header-company-pill d-none d-lg-flex">
+                        <div class="header-company-pill d-none d-xl-flex" style="white-space: nowrap; flex-shrink: 0;">
                             <i class="far fa-user" style="color: #38bdf8; font-size: 13px;"></i>
                             <span style="color: #f1f5f9; font-weight: 600; font-size: 13px;">{{ $dynCompName }}</span>
                         </div>
                     </div>
 
                     <!-- Right: Phone + Support + Online + Sun + Notification + Profile -->
-                    <div class="d-flex align-items-center" style="gap: 10px;">
+                    <div class="d-flex align-items-center" style="gap: 10px; flex-shrink: 0; white-space: nowrap;">
                         
                         <!-- Phone Number -->
-                        <a href="tel:+923173836223" class="d-none d-md-flex align-items-center text-decoration-none" style="gap: 8px; color: #ffffff; font-size: 13.5px; font-weight: 600;">
+                        <a href="tel:+923173836223" class="d-none d-lg-flex align-items-center text-decoration-none" style="gap: 8px; color: #ffffff; font-size: 13.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
                             <div style="width: 26px; height: 26px; border-radius: 50%; background: #2563eb; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; flex-shrink: 0;">
                                 <i class="fas fa-phone-alt"></i>
                             </div>
@@ -661,10 +755,10 @@
                         </a>
 
                         <!-- Vertical Divider -->
-                        <div class="d-none d-md-block" style="height: 20px; width: 1px; background: rgba(255,255,255,0.18);"></div>
+                        <div class="d-none d-lg-block" style="height: 20px; width: 1px; background: rgba(255,255,255,0.18);"></div>
 
                         <!-- Support Button -->
-                        <a href="https://wa.me/923173836223" target="_blank" class="header-support-btn d-none d-md-flex" title="Contact ProWave Support">
+                        <a href="https://wa.me/923173836223" target="_blank" class="header-support-btn d-none d-md-flex" title="Contact ProWave Support" style="white-space: nowrap; flex-shrink: 0;">
                             <i class="fas fa-headset" style="color: #38bdf8; font-size: 13.5px;"></i>
                             <span>Support</span>
                         </a>
@@ -672,21 +766,21 @@
                         @php
                             $targetWebUrl = env('FRONTEND_URL') ?: (\App\Models\Setting::get('website_link') ?: 'https://trendhubstore.binsultansweet.com');
                         @endphp
-                        <a href="{{ $targetWebUrl }}" target="_blank" class="header-website-btn" title="Open Storefront Website">
+                        <a href="{{ $targetWebUrl }}" target="_blank" class="header-website-btn" title="Open Storefront Website" style="white-space: nowrap; flex-shrink: 0;">
                             <i class="fas fa-globe"></i>
                             <span class="d-none d-sm-inline">Go to Website</span>
                             <i class="fas fa-arrow-up-right-from-square" style="font-size: 10px; opacity: 0.85;"></i>
                         </a>
 
                         <!-- Online Status Pill -->
-                        <div class="header-online-pill">
+                        <div class="header-online-pill" style="white-space: nowrap; flex-shrink: 0;">
                             <span class="online-dot"></span>
                             <span class="d-none d-sm-inline">Online</span>
                         </div>
 
                         <!-- Sun / Theme Toggle -->
                         <div class="d-none d-sm-flex align-items-center justify-content-center text-white-50" style="width: 28px; height: 28px; cursor: pointer; font-size: 15px;">
-                            <i class="fas fa-sun"></i>
+                            <i class="fas fa-sun" style="color: #94a3b8;"></i>
                         </div>
 
                         <!-- Settings Link -->
@@ -761,6 +855,7 @@
                         </button>
                     </div>
 
+                </div>
             </div>
 
             <!-- Notifications Polling Script -->
@@ -1527,6 +1622,31 @@
                 });
             });
 
+            // Mobile/tablet hamburger toggle (works even without .nav_wrapper_main)
+            var navToggler = document.querySelector('.rt_nav_header .navbar-toggler');
+            var navBottom = document.querySelector('.rt_nav_header .nav-bottom');
+            if (navToggler && navBottom) {
+                navToggler.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    navBottom.classList.toggle('header-toggled');
+                });
+            }
+
+            // Smart desktop submenu edge protection: never let a dropdown clip off-screen
+            document.querySelectorAll('.rt_nav_header .page-navigation > .nav-item:not(.mega-menu)').forEach(function(item) {
+                item.addEventListener('mouseenter', function() {
+                    if (window.innerWidth < 992) return;
+                    var sub = item.querySelector(':scope > .submenu');
+                    if (!sub) return;
+                    sub.classList.remove('submenu-align-right');
+                    var rect = sub.getBoundingClientRect();
+                    if (rect.right > window.innerWidth - 12) {
+                        sub.classList.add('submenu-align-right');
+                    }
+                });
+            });
+
             // Prevent clicks inside the submenu from bubbling up and instantly closing the menu (Touch/Mobile fix)
             document.querySelectorAll('.submenu').forEach(function(submenu) {
                 submenu.addEventListener('click', function(e) {
@@ -1552,7 +1672,7 @@
 
     {{-- Flatpickr JS --}}
     
-    <script src="/assets/js/flatpickr.js"></script>
+    <script src="{{ asset('assets/js/flatpickr.js') }}"></script>
     <!-- <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
