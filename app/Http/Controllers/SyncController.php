@@ -419,11 +419,128 @@ class SyncController extends Controller
     }
 
     /**
+     * Pulls latest approved purchases from cloud server to update local purchase items & stock.
+     */
+    public function pullPurchasesFromCloud(Request $request = null)
+    {
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $syncToken = $this->getSyncToken();
+
+        $localInvoices = \App\Models\Purchase::orderBy('id', 'desc')->limit(500)->pluck('invoice_no')->toArray();
+
+        try {
+            $response = Http::timeout(45)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'X-Sync-Token' => $syncToken,
+                    'Accept' => 'application/json'
+                ])
+                ->post($cloudSyncUrl . '/api/pull-purchases', [
+                    'exclude_invoices' => $localInvoices,
+                    'limit' => 50
+                ]);
+
+            if (!$response->successful()) {
+                return response()->json([
+                    'status' => 'warning',
+                    'message' => 'Cloud purchases pull skipped: endpoint not available or status ' . $response->status(),
+                    'pulled_count' => 0
+                ]);
+            }
+
+            $data = $response->json();
+            $cloudPurchases = $data['purchases'] ?? [];
+
+            if (empty($cloudPurchases)) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Local database is already up to date with cloud purchases.',
+                    'pulled_count' => 0
+                ]);
+            }
+
+            $pulled = 0;
+            DB::beginTransaction();
+            foreach ($cloudPurchases as $pData) {
+                $invNo = $pData['invoice_no'] ?? null;
+                if (!$invNo) continue;
+
+                if (\App\Models\Purchase::where('invoice_no', $invNo)->exists()) {
+                    continue;
+                }
+
+                $items = $pData['items'] ?? [];
+                $vendorName = $pData['vendor_name'] ?? null;
+                unset($pData['id'], $pData['items'], $pData['vendor_name'], $pData['vendor']);
+
+                // Vendor resolution
+                if (!empty($vendorName)) {
+                    $vendor = \App\Models\Vendor::where('name', $vendorName)->first();
+                    if (!$vendor) {
+                        $vendor = \App\Models\Vendor::create(['name' => $vendorName]);
+                    }
+                    $pData['vendor_id'] = $vendor->id;
+                }
+
+                $purchase = \App\Models\Purchase::create($pData);
+
+                foreach ($items as $iData) {
+                    unset($iData['id'], $iData['purchase_id']);
+                    $pCode = $iData['product_code'] ?? null;
+                    if ($pCode) {
+                        $localProd = Product::where('item_code', $pCode)->first();
+                        if ($localProd) {
+                            $iData['product_id'] = $localProd->id;
+                        }
+                    }
+                    unset($iData['product_code'], $iData['product_name']);
+                    $iData['purchase_id'] = $purchase->id;
+                    \App\Models\PurchaseItem::create($iData);
+                }
+                $pulled++;
+            }
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => "Successfully pulled {$pulled} purchases from cloud!",
+                'pulled_count' => $pulled
+            ]);
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull purchases: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Pulls latest products, prices and stock from cloud to keep local POS updated.
      */
     public function pullProductsFromCloud(Request $request = null)
     {
         $cloudSyncUrl = $this->getCloudSyncUrl();
+
+        // 1. Pull latest sales from cloud first so local stock deductions stay completely in sync
+        $pulledSalesCount = 0;
+        try {
+            $pullSalesRes = $this->pullSalesFromCloud($request);
+            $pullSalesData = $pullSalesRes->getData(true);
+            $pulledSalesCount = $pullSalesData['pulled_count'] ?? 0;
+        } catch (\Throwable $t) {
+            \Illuminate\Support\Facades\Log::warning('pullProducts: sales pull skipped: ' . $t->getMessage());
+        }
+
+        // 2. Pull latest purchases from cloud so local purchases & variant stocks stay in sync
+        $pulledPurchasesCount = 0;
+        try {
+            $pullPurRes = $this->pullPurchasesFromCloud($request);
+            $pullPurData = $pullPurRes->getData(true);
+            $pulledPurchasesCount = $pullPurData['pulled_count'] ?? 0;
+        } catch (\Throwable $t) {
+            \Illuminate\Support\Facades\Log::warning('pullProducts: purchases pull skipped: ' . $t->getMessage());
+        }
 
         try {
             $resp = Http::timeout(45)
@@ -476,22 +593,67 @@ class SyncController extends Controller
                     'is_web_visible' => $pItem['is_web_visible'] ?? 0,
                     'size_mode' => $pItem['size_mode'] ?? 'by_size',
                     'total_stock_qty' => $pItem['total_stock_qty'] ?? ($pItem['total_stock'] ?? 0),
+                    'total_m2' => $pItem['total_m2'] ?? 0,
+                    'pieces_per_box' => $pItem['pieces_per_box'] ?? 0,
+                    'pieces_per_m2' => $pItem['pieces_per_m2'] ?? 0,
+                    'price_per_m2' => $pItem['price_per_m2'] ?? 0,
+                    'purchase_price_per_piece' => $pItem['purchase_price_per_piece'] ?? 0,
+                    'purchase_price_per_m2' => $pItem['purchase_price_per_m2'] ?? 0,
                 ];
 
                 if ($localProduct) {
-                    $localProduct->update($fields);
-                    $updated++;
+                    $localProduct->fill($fields);
+                    // Only save and increment if actual product data (price, stock, etc.) has changed
+                    if ($localProduct->isDirty()) {
+                        $localProduct->save();
+                        $updated++;
+                    }
                 } else {
                     $fields['item_code'] = $pItem['item_code'] ?? ('ITEM-' . str_pad(rand(100, 9999), 4, '0', STR_PAD_LEFT));
-                    Product::create($fields);
+                    $localProduct = Product::create($fields);
                     $created++;
+                }
+
+                // ALSO SYNC WAREHOUSE STOCK SO LOCAL POS CAN IMMEDIATELY SELL IT
+                $defaultWarehouse = \App\Models\Warehouse::first();
+                if ($defaultWarehouse && $localProduct) {
+                    $stockQty = floatval($pItem['total_stock'] ?? ($pItem['total_stock_qty'] ?? 0));
+                    if ($stockQty <= 0 && !empty($pItem['color'])) {
+                        $vList = is_string($pItem['color']) ? json_decode($pItem['color'], true) : $pItem['color'];
+                        if (is_array($vList)) {
+                            foreach ($vList as $v) {
+                                $sVal = floatval($v['stock'] ?? 0);
+                                if ($sVal > 0) $stockQty += $sVal;
+                            }
+                        }
+                    }
+
+                    $whStock = \App\Models\WarehouseStock::firstOrNew([
+                        'warehouse_id' => $defaultWarehouse->id,
+                        'product_id' => $localProduct->id
+                    ]);
+                    $whStock->total_pieces = $stockQty;
+                    $ppb = $localProduct->pieces_per_box > 0 ? $localProduct->pieces_per_box : 1;
+                    $whStock->quantity = round($stockQty / $ppb, 2);
+                    $whStock->remarks = 'Synced from Cloud';
+                    $whStock->save();
                 }
             }
             DB::commit();
 
+            $msgParts = [];
+            if ($pulledSalesCount > 0) $msgParts[] = "{$pulledSalesCount} cloud sales pulled & stock deducted";
+            if ($updated > 0) $msgParts[] = "{$updated} products updated";
+            if ($created > 0) $msgParts[] = "{$created} new products created";
+
+            $msg = !empty($msgParts)
+                ? "Pull Complete: " . implode(', ', $msgParts) . "."
+                : "All local products and sales are already identical to cloud.";
+
             return response()->json([
                 'status' => 'success',
-                'message' => "Products synchronized! Updated: {$updated}, Created: {$created}.",
+                'message' => $msg,
+                'pulled_sales' => $pulledSalesCount,
                 'updated_count' => $updated,
                 'created_count' => $created
             ]);
@@ -579,6 +741,9 @@ class SyncController extends Controller
                     $sale->is_synced = 1;
                     $sale->save();
 
+                    // Advance cloud invoice series counter to prevent collisions with local invoices
+                    \App\Models\InvoiceSeries::incrementCounterForInvoice($sale->invoice_no);
+
                     // Create sale items
                     foreach ($items as $iData) {
                         unset($iData['id']);
@@ -663,7 +828,7 @@ class SyncController extends Controller
         $limit = min(100, max(1, (int) $request->input('limit', 50)));
 
         $query = Sale::with(['customer_relation'])
-            ->orderBy('id', 'asc');
+            ->orderBy('id', 'desc');
 
         if (!empty($excludeUuids) && is_array($excludeUuids)) {
             $query->whereNotIn('uuid', $excludeUuids);
@@ -677,9 +842,9 @@ class SyncController extends Controller
             $sData['customer_uuid'] = $cust ? $cust->uuid : null;
             if ($cust) {
                 $sData['customer_data'] = [
-                    'name' => $cust->name,
-                    'phone' => $cust->phone,
-                    'address' => $cust->address,
+                    'name' => $cust->customer_name ?? ($cust->name ?? 'Walking Customer'),
+                    'phone' => $cust->mobile ?? ($cust->phone ?? null),
+                    'address' => $cust->address ?? null,
                     'city' => $cust->city ?? null,
                 ];
             }
@@ -699,6 +864,51 @@ class SyncController extends Controller
             'status' => 'success',
             'count' => count($sales),
             'sales' => $sales
+        ]);
+    }
+
+    /**
+     * Runs on the cloud server to export purchases created on cloud down to local.
+     */
+    public function exportPurchases(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $excludeInvoices = $request->input('exclude_invoices', []);
+        $limit = min(100, max(1, (int) $request->input('limit', 50)));
+
+        $query = \App\Models\Purchase::with(['vendor'])
+            ->orderBy('id', 'desc');
+
+        if (!empty($excludeInvoices) && is_array($excludeInvoices)) {
+            $query->whereNotIn('invoice_no', $excludeInvoices);
+        }
+
+        $purchasesModels = $query->limit($limit)->get();
+
+        $purchases = $purchasesModels->map(function ($p) {
+            $pData = $p->toArray();
+            $vendor = $p->vendor ?? \App\Models\Vendor::find($p->vendor_id);
+            $pData['vendor_name'] = $vendor ? $vendor->name : null;
+
+            $pData['items'] = \App\Models\PurchaseItem::where('purchase_id', $p->id)->get()->map(function ($item) {
+                $iData = $item->toArray();
+                $prod = Product::find($item->product_id);
+                $iData['product_code'] = $prod ? $prod->item_code : null;
+                $iData['product_name'] = $prod ? $prod->item_name : null;
+                return $iData;
+            })->toArray();
+
+            return $pData;
+        })->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'count' => count($purchases),
+            'purchases' => $purchases
         ]);
     }
 }
