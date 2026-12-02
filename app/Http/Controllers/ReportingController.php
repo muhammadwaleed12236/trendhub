@@ -1333,7 +1333,8 @@ class ReportingController extends Controller
                         if ($refundPayment) {
                             $netAmount = -(float)$refundPayment->amount;
                         } else {
-                            $netAmount = 0;
+                            $saleExchange = \App\Models\SaleExchange::where('replacement_sale_id', $sale->id)->first();
+                            $netAmount = $saleExchange ? (float)$saleExchange->difference_amount : 0;
                         }
                     }
                 }

@@ -210,6 +210,7 @@
         @media (min-width: 769px) {
             .sales-hdr-actions {
                 display: flex;
+                flex-wrap: wrap;
                 gap: 8px;
             }
             .sales-status-pills {
@@ -237,6 +238,11 @@
                             <i class="fas fa-undo"></i> Returns
                         </a>
                         <a class="btn btn-outline-warning px-3 shadow-sm fw-medium d-inline-flex align-items-center justify-content-center gap-1" href="{{ route('sale.return.create') }}" style="border-radius: 8px;"><i class="fas fa-undo-alt"></i> Sale Return</a>
+                        <a class="btn text-white px-3 shadow-sm fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                            href="{{ route('sale.exchange.create') }}"
+                            style="border-radius: 8px; background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none;">
+                            <i class="fas fa-exchange-alt"></i> Exchange
+                        </a>
                         <a class="btn btn-outline-primary px-3 shadow-sm fw-medium d-inline-flex align-items-center justify-content-center gap-1"
                             href="{{ url('bookings') }}" style="border-radius: 8px;">
                             <i class="fas fa-bookmark"></i> Bookings
