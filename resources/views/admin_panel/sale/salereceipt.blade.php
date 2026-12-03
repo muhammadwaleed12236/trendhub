@@ -588,6 +588,7 @@
     </div>
 
     <script>
+        @if(filter_var(env('CLOUD_SYNC_ENABLED', false), FILTER_VALIDATE_BOOLEAN))
         // Silent Background Cloud Sync (Runs without blocking receipt or cashier)
         if (navigator.onLine) {
             try {
@@ -600,6 +601,7 @@
                 }).catch(() => {});
             } catch(e) {}
         }
+        @endif
 
         let countdown = 3;
         let countdownInterval = null;

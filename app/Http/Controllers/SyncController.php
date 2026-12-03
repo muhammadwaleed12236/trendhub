@@ -14,6 +14,31 @@ use Illuminate\Support\Facades\Log;
 class SyncController extends Controller
 {
     /**
+     * Check whether outbound cloud sync is enabled (paused by default to prevent unintended sync).
+     */
+    private function isSyncEnabled(): bool
+    {
+        return filter_var(env('CLOUD_SYNC_ENABLED', false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Standard response when outbound sync is paused.
+     */
+    private function syncPausedResponse()
+    {
+        return response()->json([
+            'status' => 'paused',
+            'sync_paused' => true,
+            'message' => 'Cloud sync is currently paused.',
+            'synced_sales' => 0,
+            'synced_customers' => 0,
+            'pulled_count' => 0,
+            'updated_count' => 0,
+            'created_count' => 0,
+        ]);
+    }
+
+    /**
      * Get the configured cloud sync URL with fallback.
      */
     private function getCloudSyncUrl(): string
@@ -37,6 +62,18 @@ class SyncController extends Controller
         $pendingSales = Sale::where('is_synced', 0)->count();
         $pendingCustomers = Customer::where('is_synced', 0)->count();
         $cloudUrl = $this->getCloudSyncUrl();
+
+        if (!$this->isSyncEnabled()) {
+            return response()->json([
+                'status' => 'paused',
+                'sync_paused' => true,
+                'is_online' => false,
+                'pending_sales' => $pendingSales,
+                'pending_customers' => $pendingCustomers,
+                'total_pending' => $pendingSales + $pendingCustomers,
+                'cloud_url' => $cloudUrl
+            ]);
+        }
 
         $isOnline = false;
         try {
@@ -63,6 +100,10 @@ class SyncController extends Controller
      */
     public function syncToCloud(Request $request = null)
     {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
         $cloudSyncUrl = $this->getCloudSyncUrl();
         $syncToken = $this->getSyncToken();
 
@@ -215,6 +256,10 @@ class SyncController extends Controller
      */
     public function syncTwoWay(Request $request = null)
     {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
         $pushResult = $this->syncToCloud($request);
         $pushData = $pushResult->getData(true);
 
@@ -260,6 +305,10 @@ class SyncController extends Controller
      */
     public function pullSalesFromCloud(Request $request = null)
     {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
         $cloudSyncUrl = $this->getCloudSyncUrl();
         $syncToken = $this->getSyncToken();
 
@@ -423,6 +472,10 @@ class SyncController extends Controller
      */
     public function pullPurchasesFromCloud(Request $request = null)
     {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
         $cloudSyncUrl = $this->getCloudSyncUrl();
         $syncToken = $this->getSyncToken();
 
@@ -520,6 +573,10 @@ class SyncController extends Controller
      */
     public function pullProductsFromCloud(Request $request = null)
     {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
         $cloudSyncUrl = $this->getCloudSyncUrl();
 
         // 1. Pull latest sales from cloud first so local stock deductions stay completely in sync
