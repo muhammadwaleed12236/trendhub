@@ -642,18 +642,25 @@
             }
         }
 
+        let hasAutoPrinted = false;
+
         function triggerPrint() {
-            if (countdownInterval) clearInterval(countdownInterval);
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
             window.print();
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            // Automatically open print dialog
+        window.addEventListener('load', () => {
+            if (hasAutoPrinted) return;
+            hasAutoPrinted = true;
+            // Wait briefly after full load (images + styles) before triggering print dialog
             setTimeout(() => {
                 try {
                     window.print();
                 } catch(e){}
-            }, 400);
+            }, 250);
         });
 
         // When print dialog closes (printed or cancelled)
