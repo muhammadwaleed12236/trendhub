@@ -15,10 +15,10 @@
             }
             @page {
                 margin: 0 !important;
-                size: 80mm auto !important;
             }
             html, body {
-                width: 80mm !important;
+                width: 70mm !important;
+                max-width: 70mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #fff !important;
@@ -30,10 +30,20 @@
             .receipt-container {
                 box-shadow: none !important;
                 border: none !important;
-                margin: 0 auto !important;
-                padding: 4px 6px !important;
-                width: 80mm !important;
-                max-width: 80mm !important;
+                margin: 0 !important;
+                padding: 1.5mm 3mm 2mm 1mm !important;
+                width: 63mm !important;
+                max-width: 63mm !important;
+                zoom: 1.10 !important;
+                box-sizing: border-box !important;
+            }
+            .items-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+            }
+            .items-table th, .items-table td {
+                word-wrap: break-word !important;
+                overflow-wrap: break-word !important;
             }
             .policy-banner {
                 background-color: #000 !important;
@@ -62,7 +72,7 @@
 
         .receipt-container {
             width: 100%;
-            max-width: 76mm;
+            max-width: 68mm;
             margin: 0 auto;
             background: #fff;
             padding: 6px;
