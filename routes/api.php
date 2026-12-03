@@ -20,6 +20,7 @@ Route::post('/receive-sync', [SyncController::class, 'receiveSync'])->name('api.
 Route::post('/pull-sales', [SyncController::class, 'exportSales'])->name('api.pull_sales');
 Route::post('/pull-purchases', [SyncController::class, 'exportPurchases'])->name('api.pull_purchases');
 Route::post('/pull-categories', [SyncController::class, 'exportCategories'])->name('api.pull_categories');
+Route::post('/pull-masters', [SyncController::class, 'exportMasters'])->name('api.pull_masters');
 
 // ---------------------------------------------------------
 // FRONTEND HEADLESS API ROUTES

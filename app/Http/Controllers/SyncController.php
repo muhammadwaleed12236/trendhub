@@ -569,6 +569,125 @@ class SyncController extends Controller
     }
 
     /**
+     * Upsert categories & subcategories from payload and return counts + ID maps.
+     */
+    private function syncCategoriesAndSubcategoriesData(array $cloudCategories, array $cloudSubcategories): array
+    {
+        $catCreated = 0;
+        $catUpdated = 0;
+        $subCreated = 0;
+        $subUpdated = 0;
+        $categoryMap = [];
+        $subcategoryMap = [];
+
+        foreach ($cloudCategories as $cItem) {
+            $catName = trim((string) ($cItem['name'] ?? ''));
+            if ($catName === '') {
+                continue;
+            }
+
+            $localCat = \App\Models\Category::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($catName)])->first();
+            $catFields = [
+                'name' => $catName,
+                'show_on_website' => (int) ($cItem['show_on_website'] ?? 0),
+                'web_image' => $cItem['web_image'] ?? null,
+            ];
+
+            if ($localCat) {
+                $localCat->fill($catFields);
+                if ($localCat->isDirty()) {
+                    $localCat->save();
+                    $catUpdated++;
+                }
+            } else {
+                $localCat = \App\Models\Category::create($catFields);
+                $catCreated++;
+            }
+
+            if (!empty($cItem['id'])) {
+                $categoryMap[(string) $cItem['id']] = $localCat->id;
+            }
+        }
+
+        foreach ($cloudSubcategories as $sItem) {
+            $subName = trim((string) ($sItem['name'] ?? ''));
+            if ($subName === '') {
+                continue;
+            }
+
+            $localCatId = null;
+            $cloudCatId = !empty($sItem['category_id']) ? (string) $sItem['category_id'] : null;
+            if ($cloudCatId && isset($categoryMap[$cloudCatId])) {
+                $localCatId = $categoryMap[$cloudCatId];
+            } elseif (!empty($sItem['category_name'])) {
+                $parentName = trim((string) $sItem['category_name']);
+                $parentCat = \App\Models\Category::firstOrCreate(
+                    ['name' => $parentName],
+                    ['show_on_website' => 0]
+                );
+                $localCatId = $parentCat->id;
+            }
+
+            if (!$localCatId) {
+                continue;
+            }
+
+            $localSub = \App\Models\Subcategory::where('category_id', $localCatId)
+                ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($subName)])
+                ->first();
+
+            if ($localSub) {
+                if ($localSub->name !== $subName) {
+                    $localSub->name = $subName;
+                    $localSub->save();
+                    $subUpdated++;
+                }
+            } else {
+                $localSub = \App\Models\Subcategory::create([
+                    'name' => $subName,
+                    'category_id' => $localCatId,
+                ]);
+                $subCreated++;
+            }
+
+            if (!empty($sItem['id'])) {
+                $subcategoryMap[(string) $sItem['id']] = $localSub->id;
+            }
+        }
+
+        return [
+            'categories_created' => $catCreated,
+            'categories_updated' => $catUpdated,
+            'subcategories_created' => $subCreated,
+            'subcategories_updated' => $subUpdated,
+            'category_map' => $categoryMap,
+            'subcategory_map' => $subcategoryMap,
+        ];
+    }
+
+    /**
+     * Upsert simple name-based master records (e.g. Brand, Unit) and return ID map.
+     */
+    private function syncNamedMasterList(string $modelClass, array $items): array
+    {
+        $map = [];
+        foreach ($items as $item) {
+            $name = trim((string) ($item['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $local = $modelClass::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])->first();
+            if (!$local) {
+                $local = $modelClass::create(['name' => $name]);
+            }
+            if (!empty($item['id'])) {
+                $map[(string) $item['id']] = $local->id;
+            }
+        }
+        return $map;
+    }
+
+    /**
      * Pulls latest categories and subcategories from cloud server into local DB.
      */
     public function pullCategoriesFromCloud(Request $request = null)
@@ -607,112 +726,308 @@ class SyncController extends Controller
             }
 
             $data = $response->json();
-            $cloudCategories = $data['categories'] ?? [];
-            $cloudSubcategories = $data['subcategories'] ?? [];
-
-            $catCreated = 0;
-            $catUpdated = 0;
-            $subCreated = 0;
-            $subUpdated = 0;
-            $categoryMap = [];
-            $subcategoryMap = [];
 
             DB::beginTransaction();
-
-            // 1. Sync Categories (match case-insensitively by name)
-            foreach ($cloudCategories as $cItem) {
-                $catName = trim((string) ($cItem['name'] ?? ''));
-                if ($catName === '') {
-                    continue;
-                }
-
-                $localCat = \App\Models\Category::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($catName)])->first();
-                $catFields = [
-                    'name' => $catName,
-                    'show_on_website' => (int) ($cItem['show_on_website'] ?? 0),
-                    'web_image' => $cItem['web_image'] ?? null,
-                ];
-
-                if ($localCat) {
-                    $localCat->fill($catFields);
-                    if ($localCat->isDirty()) {
-                        $localCat->save();
-                        $catUpdated++;
-                    }
-                } else {
-                    $localCat = \App\Models\Category::create($catFields);
-                    $catCreated++;
-                }
-
-                if (!empty($cItem['id'])) {
-                    $categoryMap[(string) $cItem['id']] = $localCat->id;
-                }
-            }
-
-            // 2. Sync Subcategories (resolve parent local category_id via map or name)
-            foreach ($cloudSubcategories as $sItem) {
-                $subName = trim((string) ($sItem['name'] ?? ''));
-                if ($subName === '') {
-                    continue;
-                }
-
-                $localCatId = null;
-                $cloudCatId = !empty($sItem['category_id']) ? (string) $sItem['category_id'] : null;
-                if ($cloudCatId && isset($categoryMap[$cloudCatId])) {
-                    $localCatId = $categoryMap[$cloudCatId];
-                } elseif (!empty($sItem['category_name'])) {
-                    $parentName = trim((string) $sItem['category_name']);
-                    $parentCat = \App\Models\Category::firstOrCreate(
-                        ['name' => $parentName],
-                        ['show_on_website' => 0]
-                    );
-                    $localCatId = $parentCat->id;
-                }
-
-                if (!$localCatId) {
-                    continue;
-                }
-
-                $localSub = \App\Models\Subcategory::where('category_id', $localCatId)
-                    ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($subName)])
-                    ->first();
-
-                if ($localSub) {
-                    if ($localSub->name !== $subName) {
-                        $localSub->name = $subName;
-                        $localSub->save();
-                        $subUpdated++;
-                    }
-                } else {
-                    $localSub = \App\Models\Subcategory::create([
-                        'name' => $subName,
-                        'category_id' => $localCatId,
-                    ]);
-                    $subCreated++;
-                }
-
-                if (!empty($sItem['id'])) {
-                    $subcategoryMap[(string) $sItem['id']] = $localSub->id;
-                }
-            }
-
+            $result = $this->syncCategoriesAndSubcategoriesData(
+                $data['categories'] ?? [],
+                $data['subcategories'] ?? []
+            );
             DB::commit();
 
-            return response()->json([
+            return response()->json(array_merge([
                 'status' => 'success',
-                'message' => "Categories synced! Categories: +{$catCreated}/~{$catUpdated}, Subcategories: +{$subCreated}/~{$subUpdated}.",
-                'categories_created' => $catCreated,
-                'categories_updated' => $catUpdated,
-                'subcategories_created' => $subCreated,
-                'subcategories_updated' => $subUpdated,
-                'category_map' => $categoryMap,
-                'subcategory_map' => $subcategoryMap,
-            ]);
+                'message' => "Categories synced! Categories: +{$result['categories_created']}/~{$result['categories_updated']}, Subcategories: +{$result['subcategories_created']}/~{$result['subcategories_updated']}.",
+            ], $result));
         } catch (\Throwable $t) {
             DB::rollBack();
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to pull categories: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Pulls master data (Categories, Subcategories, Brands, Units, Vendors, Account Heads, Accounts, Branches, Warehouses)
+     * from cloud server down to local DB.
+     */
+    public function pullMastersFromCloud(Request $request = null)
+    {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $syncToken = $this->getSyncToken();
+
+        try {
+            $response = Http::timeout(45)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'X-Sync-Token' => $syncToken,
+                    'Accept' => 'application/json'
+                ])
+                ->post($cloudSyncUrl . '/api/pull-masters');
+
+            if (!$response->successful()) {
+                if ($response->status() === 404) {
+                    // Fallback gracefully to categories endpoint if /api/pull-masters is not deployed yet
+                    return $this->pullCategoriesFromCloud($request);
+                }
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Failed to pull masters from cloud. Status: ' . $response->status()
+                ], $response->status());
+            }
+
+            $data = $response->json();
+
+            DB::beginTransaction();
+
+            // 1. Categories & Subcategories
+            $catRes = $this->syncCategoriesAndSubcategoriesData(
+                $data['categories'] ?? [],
+                $data['subcategories'] ?? []
+            );
+
+            // 2. Brands & Units
+            $brandMap = $this->syncNamedMasterList(\App\Models\Brand::class, $data['brands'] ?? []);
+            $unitMap = $this->syncNamedMasterList(\App\Models\Unit::class, $data['units'] ?? []);
+
+            // 3. Vendors
+            $vendorsSynced = 0;
+            foreach (($data['vendors'] ?? []) as $vItem) {
+                $vName = trim((string) ($vItem['name'] ?? ''));
+                if ($vName === '') {
+                    continue;
+                }
+                $localVendor = \App\Models\Vendor::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($vName)])->first();
+                $vFields = [
+                    'name' => $vName,
+                    'email' => $vItem['email'] ?? null,
+                    'phone' => $vItem['phone'] ?? null,
+                    'address' => $vItem['address'] ?? null,
+                    'opening_balance' => $vItem['opening_balance'] ?? 0,
+                ];
+                if ($localVendor) {
+                    $localVendor->fill($vFields);
+                    if ($localVendor->isDirty()) {
+                        $localVendor->save();
+                        $vendorsSynced++;
+                    }
+                } else {
+                    \App\Models\Vendor::create($vFields);
+                    $vendorsSynced++;
+                }
+            }
+
+            // 4. Account Heads (ordered by level so parents precede children)
+            $headMap = [];
+            $headsList = collect($data['account_heads'] ?? [])->sortBy([['level', 'asc'], ['id', 'asc']]);
+            foreach ($headsList as $hItem) {
+                $hName = trim((string) ($hItem['name'] ?? ''));
+                if ($hName === '') {
+                    continue;
+                }
+                $hCode = isset($hItem['code']) && trim((string) $hItem['code']) !== '' ? trim((string) $hItem['code']) : null;
+                $localHead = null;
+                if ($hCode) {
+                    $localHead = \App\Models\AccountHead::where('code', $hCode)->first();
+                }
+                if (!$localHead) {
+                    $localHead = \App\Models\AccountHead::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($hName)])->first();
+                }
+
+                $localParentId = null;
+                if (!empty($hItem['parent_id']) && isset($headMap[(string) $hItem['parent_id']])) {
+                    $localParentId = $headMap[(string) $hItem['parent_id']];
+                }
+
+                $hFields = [
+                    'code' => $hCode,
+                    'parent_id' => $localParentId,
+                    'name' => $hName,
+                    'type' => $hItem['type'] ?? null,
+                    'level' => (int) ($hItem['level'] ?? 1),
+                    'opening_balance' => $hItem['opening_balance'] ?? 0,
+                ];
+                if ($localHead) {
+                    $localHead->fill($hFields);
+                    $localHead->save();
+                } else {
+                    $localHead = \App\Models\AccountHead::create($hFields);
+                }
+
+                if (!empty($hItem['id'])) {
+                    $headMap[(string) $hItem['id']] = $localHead->id;
+                }
+            }
+
+            // 5. Accounts (Cash, Banks, EasyPaisa, AP, AR, Expense accounts, etc.)
+            $accountsCreated = 0;
+            $accountsUpdated = 0;
+            foreach (($data['accounts'] ?? []) as $aItem) {
+                $aTitle = trim((string) ($aItem['title'] ?? ''));
+                if ($aTitle === '') {
+                    continue;
+                }
+                $aCode = isset($aItem['account_code']) && trim((string) $aItem['account_code']) !== '' ? trim((string) $aItem['account_code']) : null;
+
+                $localAcc = null;
+                if ($aCode) {
+                    $localAcc = \App\Models\Account::where('account_code', $aCode)->first();
+                }
+                if (!$localAcc) {
+                    $localAcc = \App\Models\Account::whereRaw('LOWER(TRIM(title)) = ?', [mb_strtolower($aTitle)])->first();
+                }
+
+                $localHeadId = null;
+                if (!empty($aItem['head_id']) && isset($headMap[(string) $aItem['head_id']])) {
+                    $localHeadId = $headMap[(string) $aItem['head_id']];
+                } elseif (!empty($aItem['head_name'])) {
+                    $localHeadId = \App\Models\AccountHead::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim((string) $aItem['head_name']))])->value('id');
+                }
+
+                $aFields = [
+                    'head_id' => $localHeadId,
+                    'title' => $aTitle,
+                    'account_code' => $aCode,
+                    'opening_balance' => $aItem['opening_balance'] ?? 0,
+                    'current_balance' => $aItem['current_balance'] ?? 0,
+                    'type' => $aItem['type'] ?? 'Debit',
+                    'status' => (int) ($aItem['status'] ?? 1),
+                    'is_active' => (int) ($aItem['is_active'] ?? 1),
+                ];
+
+                if ($localAcc) {
+                    $localAcc->fill($aFields);
+                    if ($localAcc->isDirty()) {
+                        $localAcc->save();
+                        $accountsUpdated++;
+                    }
+                } else {
+                    \App\Models\Account::create($aFields);
+                    $accountsCreated++;
+                }
+            }
+
+            // 6. Branches (branches.user_id has UNIQUE constraint; resolve/allocate unused user safely)
+            $branchMap = [];
+            $branchesCreated = 0;
+            $branchesUpdated = 0;
+            foreach (($data['branches'] ?? []) as $bItem) {
+                $bName = trim((string) ($bItem['name'] ?? ''));
+                if ($bName === '') {
+                    continue;
+                }
+
+                $localBranch = \App\Models\Branch::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($bName)])->first();
+
+                // Resolve non-colliding local user_id for branches.user_id UNIQUE key
+                $targetUserId = $localBranch ? $localBranch->user_id : null;
+                if (!$targetUserId && !empty($bItem['user_email'])) {
+                    $matchedUser = \App\Models\User::where('email', trim((string) $bItem['user_email']))->first();
+                    if ($matchedUser && !\App\Models\Branch::where('user_id', $matchedUser->id)->exists()) {
+                        $targetUserId = $matchedUser->id;
+                    }
+                }
+                if (!$targetUserId) {
+                    // Pick an existing user without a branch, or create a dedicated branch manager placeholder user
+                    $freeUser = \App\Models\User::whereNotIn('id', \App\Models\Branch::pluck('user_id')->toArray())->first();
+                    if ($freeUser) {
+                        $targetUserId = $freeUser->id;
+                    } else {
+                        $slug = \Illuminate\Support\Str::slug($bName, '_') ?: 'branch';
+                        $placeholderEmail = !empty($bItem['user_email']) && !\App\Models\User::where('email', $bItem['user_email'])->exists()
+                            ? trim((string) $bItem['user_email'])
+                            : ($slug . '_' . substr(md5($bName . microtime(true)), 0, 6) . '@local.branch');
+                        $newUser = \App\Models\User::create([
+                            'name' => $bItem['user_name'] ?? ($bName . ' Manager'),
+                            'email' => $placeholderEmail,
+                            'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(16)),
+                        ]);
+                        $targetUserId = $newUser->id;
+                    }
+                }
+
+                $bFields = [
+                    'name' => $bName,
+                    'address' => $bItem['address'] ?? '',
+                    'number' => $bItem['number'] ?? '',
+                    'user_id' => $targetUserId,
+                ];
+
+                if ($localBranch) {
+                    $localBranch->fill($bFields);
+                    if ($localBranch->isDirty()) {
+                        $localBranch->save();
+                        $branchesUpdated++;
+                    }
+                } else {
+                    $localBranch = \App\Models\Branch::create($bFields);
+                    $branchesCreated++;
+                }
+
+                if (!empty($bItem['id'])) {
+                    $branchMap[(string) $bItem['id']] = $localBranch->id;
+                }
+            }
+
+            // 7. Warehouses
+            $warehousesSynced = 0;
+            $fallbackCreatorId = \App\Models\User::value('id');
+            foreach (($data['warehouses'] ?? []) as $wItem) {
+                $wName = trim((string) ($wItem['warehouse_name'] ?? ''));
+                if ($wName === '') {
+                    continue;
+                }
+                $localWh = \App\Models\Warehouse::whereRaw('LOWER(TRIM(warehouse_name)) = ?', [mb_strtolower($wName)])->first();
+
+                $localBranchId = null;
+                if (!empty($wItem['branch_id']) && isset($branchMap[(string) $wItem['branch_id']])) {
+                    $localBranchId = $branchMap[(string) $wItem['branch_id']];
+                } elseif (!empty($wItem['branch_name'])) {
+                    $localBranchId = \App\Models\Branch::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim((string) $wItem['branch_name']))])->value('id');
+                }
+
+                $wFields = [
+                    'branch_id' => $localBranchId ?: ($localWh ? $localWh->branch_id : null),
+                    'warehouse_name' => $wName,
+                    'location' => $wItem['location'] ?? null,
+                    'remarks' => $wItem['remarks'] ?? null,
+                    'creater_id' => $localWh ? $localWh->creater_id : $fallbackCreatorId,
+                ];
+                if ($localWh) {
+                    $localWh->fill($wFields);
+                    if ($localWh->isDirty()) {
+                        $localWh->save();
+                        $warehousesSynced++;
+                    }
+                } else {
+                    \App\Models\Warehouse::create($wFields);
+                    $warehousesSynced++;
+                }
+            }
+
+            DB::commit();
+
+            return response()->json(array_merge([
+                'status' => 'success',
+                'message' => "Masters synced! Categories: +{$catRes['categories_created']}, Subcategories: +{$catRes['subcategories_created']}, Accounts: +{$accountsCreated}/~{$accountsUpdated}, Branches: +{$branchesCreated}/~{$branchesUpdated}.",
+                'accounts_created' => $accountsCreated,
+                'accounts_updated' => $accountsUpdated,
+                'branches_created' => $branchesCreated,
+                'branches_updated' => $branchesUpdated,
+                'vendors_synced' => $vendorsSynced,
+                'warehouses_synced' => $warehousesSynced,
+                'brand_map' => $brandMap,
+                'unit_map' => $unitMap,
+            ], $catRes));
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull masters: ' . $t->getMessage()
             ], 500);
         }
     }
@@ -728,20 +1043,28 @@ class SyncController extends Controller
 
         $cloudSyncUrl = $this->getCloudSyncUrl();
 
-        // 0. Pull latest categories & subcategories first so products link to exact local IDs
+        // 0. Pull latest master data (Categories, Subcategories, Brands, Units, Vendors, Accounts, Branches, Warehouses)
         $catMap = [];
         $subCatMap = [];
+        $brandMap = [];
+        $unitMap = [];
         $catAdded = 0;
         $subAdded = 0;
+        $accAdded = 0;
+        $branchAdded = 0;
         try {
-            $pullCatRes = $this->pullCategoriesFromCloud($request);
-            $pullCatData = $pullCatRes->getData(true);
-            $catMap = $pullCatData['category_map'] ?? [];
-            $subCatMap = $pullCatData['subcategory_map'] ?? [];
-            $catAdded = (int) ($pullCatData['categories_created'] ?? 0);
-            $subAdded = (int) ($pullCatData['subcategories_created'] ?? 0);
+            $pullMasterRes = $this->pullMastersFromCloud($request);
+            $pullMasterData = $pullMasterRes->getData(true);
+            $catMap = $pullMasterData['category_map'] ?? [];
+            $subCatMap = $pullMasterData['subcategory_map'] ?? [];
+            $brandMap = $pullMasterData['brand_map'] ?? [];
+            $unitMap = $pullMasterData['unit_map'] ?? [];
+            $catAdded = (int) ($pullMasterData['categories_created'] ?? 0);
+            $subAdded = (int) ($pullMasterData['subcategories_created'] ?? 0);
+            $accAdded = (int) ($pullMasterData['accounts_created'] ?? 0) + (int) ($pullMasterData['accounts_updated'] ?? 0);
+            $branchAdded = (int) ($pullMasterData['branches_created'] ?? 0) + (int) ($pullMasterData['branches_updated'] ?? 0);
         } catch (\Throwable $t) {
-            \Illuminate\Support\Facades\Log::warning('pullProducts: categories pull skipped: ' . $t->getMessage());
+            \Illuminate\Support\Facades\Log::warning('pullProducts: masters pull skipped: ' . $t->getMessage());
         }
 
         // 1. Pull latest sales from cloud first so local stock deductions stay completely in sync
@@ -823,10 +1146,28 @@ class SyncController extends Controller
                     $localSubCatId = $localSub->id;
                 }
 
+                $localBrandId = null;
+                if (!empty($pItem['brand_id']) && isset($brandMap[(string) $pItem['brand_id']])) {
+                    $localBrandId = $brandMap[(string) $pItem['brand_id']];
+                } elseif (!empty($pItem['brand']['name'])) {
+                    $bName = trim((string) $pItem['brand']['name']);
+                    $localBrandId = \App\Models\Brand::firstOrCreate(['name' => $bName])->id;
+                }
+
+                $localUnitId = null;
+                if (!empty($pItem['unit_id']) && isset($unitMap[(string) $pItem['unit_id']])) {
+                    $localUnitId = $unitMap[(string) $pItem['unit_id']];
+                } elseif (!empty($pItem['unit']['name'])) {
+                    $uName = trim((string) $pItem['unit']['name']);
+                    $localUnitId = \App\Models\Unit::firstOrCreate(['name' => $uName])->id;
+                }
+
                 $fields = [
                     'item_name' => $pItem['item_name'] ?? ($localProduct ? $localProduct->item_name : 'Unknown Product'),
                     'category_id' => $localCatId ? (string) $localCatId : ($localProduct ? $localProduct->category_id : null),
                     'sub_category_id' => $localSubCatId ? (string) $localSubCatId : ($localProduct ? $localProduct->sub_category_id : null),
+                    'brand_id' => $localBrandId ?: ($localProduct ? $localProduct->brand_id : null),
+                    'unit_id' => $localUnitId ? (string) $localUnitId : ($localProduct ? $localProduct->unit_id : null),
                     'sale_price_per_piece' => $pItem['sale_price_per_piece'] ?? ($pItem['price'] ?? 0),
                     'sale_price_per_box' => $pItem['sale_price_per_box'] ?? 0,
                     'wholesale_price' => $pItem['wholesale_price'] ?? 0,
@@ -886,6 +1227,8 @@ class SyncController extends Controller
             $msgParts = [];
             if ($catAdded > 0) $msgParts[] = "{$catAdded} categories synced";
             if ($subAdded > 0) $msgParts[] = "{$subAdded} subcategories synced";
+            if ($accAdded > 0) $msgParts[] = "{$accAdded} accounts synced";
+            if ($branchAdded > 0) $msgParts[] = "{$branchAdded} branches synced";
             if ($pulledSalesCount > 0) $msgParts[] = "{$pulledSalesCount} cloud sales pulled & stock deducted";
             if ($updated > 0) $msgParts[] = "{$updated} products updated";
             if ($created > 0) $msgParts[] = "{$created} new products created";
@@ -1183,6 +1526,96 @@ class SyncController extends Controller
             'status' => 'success',
             'categories' => $categories,
             'subcategories' => $subcategories,
+        ]);
+    }
+
+    /**
+     * Runs on the cloud server to export all master setup tables down to local.
+     */
+    public function exportMasters(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $categories = \App\Models\Category::orderBy('id', 'asc')->get(['id', 'name', 'show_on_website', 'web_image'])->toArray();
+        $subcategories = \App\Models\Subcategory::with('category:id,name')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($sub) {
+                return [
+                    'id' => $sub->id,
+                    'name' => $sub->name,
+                    'category_id' => $sub->category_id,
+                    'category_name' => $sub->category ? $sub->category->name : null,
+                ];
+            })->toArray();
+
+        $brands = \App\Models\Brand::orderBy('id', 'asc')->get(['id', 'name'])->toArray();
+        $units = \App\Models\Unit::orderBy('id', 'asc')->get(['id', 'name'])->toArray();
+        $vendors = \App\Models\Vendor::orderBy('id', 'asc')->get(['id', 'name', 'email', 'phone', 'address', 'opening_balance'])->toArray();
+        $accountHeads = \App\Models\AccountHead::orderBy('level', 'asc')->orderBy('id', 'asc')
+            ->get(['id', 'code', 'parent_id', 'name', 'type', 'level', 'opening_balance'])->toArray();
+
+        $accounts = \App\Models\Account::with('head:id,name')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($acc) {
+                return [
+                    'id' => $acc->id,
+                    'head_id' => $acc->head_id,
+                    'head_name' => $acc->head ? $acc->head->name : null,
+                    'title' => $acc->title,
+                    'account_code' => $acc->account_code,
+                    'opening_balance' => $acc->opening_balance,
+                    'current_balance' => $acc->current_balance,
+                    'type' => $acc->type,
+                    'status' => $acc->status,
+                    'is_active' => $acc->is_active,
+                ];
+            })->toArray();
+
+        $branches = \App\Models\Branch::with('user:id,name,email')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($br) {
+                return [
+                    'id' => $br->id,
+                    'name' => $br->name,
+                    'address' => $br->address,
+                    'number' => $br->number,
+                    'user_id' => $br->user_id,
+                    'user_name' => $br->user ? $br->user->name : null,
+                    'user_email' => $br->user ? $br->user->email : null,
+                ];
+            })->toArray();
+
+        $warehouses = \App\Models\Warehouse::orderBy('id', 'asc')
+            ->get()
+            ->map(function ($wh) {
+                $br = $wh->branch_id ? \App\Models\Branch::find($wh->branch_id) : null;
+                return [
+                    'id' => $wh->id,
+                    'branch_id' => $wh->branch_id,
+                    'branch_name' => $br ? $br->name : null,
+                    'warehouse_name' => $wh->warehouse_name,
+                    'location' => $wh->location,
+                    'remarks' => $wh->remarks,
+                ];
+            })->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'categories' => $categories,
+            'subcategories' => $subcategories,
+            'brands' => $brands,
+            'units' => $units,
+            'vendors' => $vendors,
+            'account_heads' => $accountHeads,
+            'accounts' => $accounts,
+            'branches' => $branches,
+            'warehouses' => $warehouses,
         ]);
     }
 }
