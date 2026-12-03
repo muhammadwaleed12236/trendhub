@@ -12,6 +12,8 @@ class SaleExchange extends Model
     protected $table = 'sale_exchanges';
 
     protected $fillable = [
+        'uuid',
+        'is_synced',
         'exchange_no',
         'exchange_date',
         'original_sale_id',
@@ -74,5 +76,18 @@ class SaleExchange extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    protected static function boot()
+    {
+        parent::boot();
+        static::creating(function ($model) {
+            if (empty($model->uuid)) {
+                $model->uuid = (string) \Illuminate\Support\Str::uuid();
+            }
+            if (!isset($model->is_synced)) {
+                $model->is_synced = 0;
+            }
+        });
     }
 }

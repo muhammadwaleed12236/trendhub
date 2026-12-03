@@ -2567,15 +2567,17 @@
             if (!data.is_online) {
                 $indicator.removeClass('bg-success bg-warning text-dark').addClass('bg-secondary text-white');
                 $icon.removeClass('fa-check-circle fa-cloud-arrow-up fa-spinner fa-spin').addClass('fa-circle-pause');
-                let countTxt = (data.pending_sales && data.pending_sales > 0) ? ` (${data.pending_sales} Pending)` : '';
+                let pendingTotal = data.total_pending || data.pending_sales || 0;
+                let countTxt = pendingTotal > 0 ? ` (${pendingTotal} Pending)` : '';
                 $text.text(`Offline Mode${countTxt}`);
                 return;
             }
 
-            if (data.pending_sales && data.pending_sales > 0) {
+            let pendingTotal = data.total_pending || data.pending_sales || 0;
+            if (pendingTotal > 0) {
                 $indicator.removeClass('bg-success bg-secondary text-white').addClass('bg-warning text-dark');
                 $icon.removeClass('fa-check-circle fa-circle-pause fa-spinner fa-spin').addClass('fa-cloud-arrow-up');
-                $text.text(`${data.pending_sales} Invoices Pending Sync`);
+                $text.text(`${pendingTotal} Records Pending Sync`);
             } else {
                 $indicator.removeClass('bg-warning bg-secondary text-dark').addClass('bg-success text-white');
                 $icon.removeClass('fa-cloud-arrow-up fa-circle-pause fa-spinner fa-spin').addClass('fa-check-circle');
@@ -2598,7 +2600,8 @@
                 .then(res => res.json())
                 .then(data => {
                     updateSyncBadge(data);
-                    if (autoSync && data.is_online && data.pending_sales > 0 && !isSyncing) {
+                    let pendingTotal = data.total_pending || data.pending_sales || 0;
+                    if (autoSync && data.is_online && pendingTotal > 0 && !isSyncing) {
                         syncPosToCloud(true);
                     }
                 })
@@ -2651,7 +2654,7 @@
 
                 if (res.status === 'success') {
                     checkPosSyncStatus(false);
-                    const hasStockChanges = (res.pulled_sales && res.pulled_sales > 0) || (res.updated_products && res.updated_products > 0);
+                    const hasStockChanges = (res.pulled_sales && res.pulled_sales > 0) || (res.pulled_sale_returns && res.pulled_sale_returns > 0) || (res.updated_products && res.updated_products > 0);
                     if (!isSilent && typeof Swal !== 'undefined') {
                         if (hasStockChanges) {
                             Swal.fire({

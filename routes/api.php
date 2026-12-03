@@ -21,6 +21,8 @@ Route::post('/pull-sales', [SyncController::class, 'exportSales'])->name('api.pu
 Route::post('/pull-purchases', [SyncController::class, 'exportPurchases'])->name('api.pull_purchases');
 Route::post('/pull-categories', [SyncController::class, 'exportCategories'])->name('api.pull_categories');
 Route::post('/pull-masters', [SyncController::class, 'exportMasters'])->name('api.pull_masters');
+Route::post('/pull-sale-returns', [SyncController::class, 'exportSaleReturns'])->name('api.pull_sale_returns');
+Route::post('/pull-sale-exchanges', [SyncController::class, 'exportSaleExchanges'])->name('api.pull_sale_exchanges');
 
 // ---------------------------------------------------------
 // FRONTEND HEADLESS API ROUTES

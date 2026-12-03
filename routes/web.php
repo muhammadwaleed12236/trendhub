@@ -89,6 +89,8 @@ Route::post('/admin/sync-pull-products', [SyncController::class, 'pullProductsFr
 Route::post('/admin/sync-pull-categories', [SyncController::class, 'pullCategoriesFromCloud'])->middleware('auth')->name('admin.sync_pull_categories');
 Route::post('/admin/sync-pull-masters', [SyncController::class, 'pullMastersFromCloud'])->middleware('auth')->name('admin.sync_pull_masters');
 Route::post('/admin/sync-pull-sales', [SyncController::class, 'pullSalesFromCloud'])->middleware('auth')->name('admin.sync_pull_sales');
+Route::post('/admin/sync-pull-sale-returns', [SyncController::class, 'pullSaleReturnsFromCloud'])->middleware('auth')->name('admin.sync_pull_sale_returns');
+Route::post('/admin/sync-pull-sale-exchanges', [SyncController::class, 'pullSaleExchangesFromCloud'])->middleware('auth')->name('admin.sync_pull_sale_exchanges');
 Route::post('/admin/sync-two-way', [SyncController::class, 'syncTwoWay'])->middleware('auth')->name('admin.sync_two_way');
 
 // Route::get('/adminpage', [HomeController::class, 'adminpage'])->middleware(['auth','admin'])->name('adminpage');
