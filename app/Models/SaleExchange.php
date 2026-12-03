@@ -16,6 +16,7 @@ class SaleExchange extends Model
         'is_synced',
         'exchange_no',
         'exchange_date',
+        'exchange_type',
         'original_sale_id',
         'sale_return_id',
         'replacement_sale_id',

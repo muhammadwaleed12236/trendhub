@@ -101,18 +101,18 @@
 
         <div class="kpi-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
             <div>
-                <div class="text-uppercase fw-bold text-muted" style="font-size: 0.75rem; letter-spacing: 0.5px;">Current Total Stock</div>
-                <div class="fs-4 fw-bold mt-1" id="kpiTotalStock">0 Units</div>
+                <div style="font-size:.7rem; font-weight:700; text-transform:uppercase; opacity:.9; color:#ffffff; letter-spacing: 0.5px;">Current Total Stock</div>
+                <div class="h4 font-weight-bold mt-1 mb-0 text-white" id="kpiTotalStock">0 Units</div>
             </div>
-            <div style="font-size:24px; opacity:.8;"><i class="fas fa-cubes"></i></div>
+            <div style="font-size:24px; opacity:.85; color:#ffffff;"><i class="fas fa-cubes"></i></div>
         </div>
 
         <div class="kpi-card" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%);">
             <div>
-                <div class="text-uppercase fw-bold text-muted" style="font-size: 0.75rem; letter-spacing: 0.5px;">Net Adjustments</div>
-                <div class="fs-4 fw-bold mt-1" id="kpiNetAdjustments">0 Units</div>
+                <div style="font-size:.7rem; font-weight:700; text-transform:uppercase; opacity:.9; color:#ffffff; letter-spacing: 0.5px;">Net Adjustments</div>
+                <div class="h4 font-weight-bold mt-1 mb-0 text-white" id="kpiNetAdjustments">0 Units</div>
             </div>
-            <div style="font-size:24px; opacity:.8;"><i class="fas fa-sliders-h"></i></div>
+            <div style="font-size:24px; opacity:.85; color:#ffffff;"><i class="fas fa-sliders-h"></i></div>
         </div>
 
         <div class="kpi-card" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
@@ -235,10 +235,10 @@
             </div>
 
             <div class="modal-body p-0" style="max-height:420px; overflow-y:auto; background:#f8fafc;">
-                <table class="table table-hover align-middle mb-0 text-nowrap" style="font-size:.82rem;">
+                <table class="table table-hover align-middle mb-0" style="font-size:.82rem;">
                     <thead class="bg-white sticky-top">
                         <tr>
-                            <th class="ps-4">Date &amp; Time</th>
+                            <th class="pl-3">Date &amp; Time</th>
                             <th>Movement Type</th>
                             <th>Reference</th>
                             <th class="text-center">Quantity (Units)</th>

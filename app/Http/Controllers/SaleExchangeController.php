@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class SaleExchangeController extends Controller
 {
@@ -80,7 +81,9 @@ class SaleExchangeController extends Controller
                 ->orWhere('title', 'like', '%Cash%')
                 ->orWhere('title', 'like', '%Bank%')
                 ->orWhereIn('account_code', ['CASH', 'BANK']);
-        })->where('status', 1)->orderBy('title')->get();
+        })->where(function ($q) {
+            $q->where('status', 1)->orWhere('is_active', 1);
+        })->orderBy('title')->get();
 
         $recentSales = Sale::with('customer_relation')
             ->where('sale_status', '!=', 'cancelled')
@@ -385,13 +388,21 @@ class SaleExchangeController extends Controller
             }
         }
 
+        $exchangeType = $request->input('exchange_type');
+        if (!in_array($exchangeType, ['direct', 'invoice'], true)) {
+            $exchangeType = $request->filled('original_sale_id') ? 'invoice' : 'direct';
+        }
+
         $validated = $request->validate([
-            'original_sale_id' => 'required|exists:sales,id',
+            'exchange_type' => 'nullable|in:direct,invoice',
+            'original_sale_id' => $exchangeType === 'invoice' ? 'required|exists:sales,id' : 'nullable|exists:sales,id',
             'warehouse_id' => 'required|exists:warehouses,id',
             'exchange_date' => 'required|date',
             'ret_product_id' => 'required|array',
+            'ret_product_id.*' => $exchangeType === 'direct' ? 'required|exists:products,id' : 'nullable',
             'ret_qty' => 'required|array',
             'ret_price' => 'required|array',
+            'ret_price.*' => 'required|numeric|min:0',
             'ret_disc' => 'nullable|array',
             'ret_color' => 'nullable|array',
             'ret_condition' => 'nullable|array',
@@ -420,7 +431,7 @@ class SaleExchangeController extends Controller
             }
         }
         if (!$hasReturnItems) {
-            return back()->withInput()->with('error', 'Please enter return quantity (> 0) for at least one suit from the original invoice.');
+            return back()->withInput()->with('error', 'Please enter return quantity (> 0) for at least one returned product.');
         }
 
         // Ensure at least one replacement suit is selected
@@ -432,69 +443,78 @@ class SaleExchangeController extends Controller
             }
         }
         if (!$hasReplacementItems) {
-            return back()->withInput()->with('error', 'Please select at least one replacement suit with quantity > 0.');
+            return back()->withInput()->with('error', 'Please select at least one replacement product with quantity > 0.');
         }
 
         DB::beginTransaction();
 
         try {
-            $origSale = Sale::with(['items', 'customer_relation'])->lockForUpdate()->findOrFail($validated['original_sale_id']);
+            $origSale = ($exchangeType === 'invoice' && !empty($validated['original_sale_id']))
+                ? Sale::with(['items', 'customer_relation'])->lockForUpdate()->findOrFail($validated['original_sale_id'])
+                : null;
             $warehouseId = (int)$validated['warehouse_id'];
             $exchangeDate = $validated['exchange_date'];
             $now = Carbon::now();
 
             // Resolve Customer (Walk-in vs Registered)
-            $rawCustId = $request->input('customer_id', $origSale->customer_id);
+            $rawCustId = $request->input('customer_id');
+            if ($rawCustId === 'all' || empty($rawCustId)) {
+                $rawCustId = $origSale ? ($origSale->customer_id ?: 'walkin') : 'walkin';
+            }
             $isWalkin = ($rawCustId === 'walkin' || $rawCustId === 'walk-in' || empty($rawCustId));
             $customer = (!$isWalkin) ? Customer::lockForUpdate()->find($rawCustId) : null;
+            if (!$isWalkin && !$customer) {
+                throw ValidationException::withMessages(['customer_id' => 'Please select Walk-in Customer or a valid Registered Customer.']);
+            }
             if ($customer && ($customer->customer_type === 'Walking Customer' || $customer->customer_id === 'CUST-WALK')) {
                 $isWalkin = true;
                 $customer = null;
             }
             $customerId = $customer ? $customer->id : null;
 
-            // Validate remaining returnable quantity on original invoice
-            $pastReturns = SaleReturn::where('sale_id', $origSale->id)->with('items')->get();
-            $returnedQtyMap = [];
-            foreach ($pastReturns as $sr) {
-                foreach ($sr->items as $srItem) {
-                    $key = ($srItem->product_id ?? 'm') . '_' . ($srItem->color ?? '');
-                    $returnedQtyMap[$key] = ($returnedQtyMap[$key] ?? 0) + (float)$srItem->qty;
-                }
-            }
-
-            foreach ($request->ret_product_id as $idx => $rPid) {
-                $rQty = (float)($request->ret_qty[$idx] ?? 0);
-                if ($rQty <= 0) continue;
-
-                $rSaleItemId = $request->ret_sale_item_id[$idx] ?? null;
-                $rColor = $request->ret_color[$idx] ?? null;
-                $key = ($rPid ?: 'm') . '_' . ($rColor ?? '');
-                $alreadyReturned = (float)($returnedQtyMap[$key] ?? 0);
-
-                if ($rSaleItemId && ($matchedOrigItem = $origSale->items->where('id', $rSaleItemId)->first())) {
-                    $soldPieces = (float)($matchedOrigItem->total_pieces > 0 ? $matchedOrigItem->total_pieces : $matchedOrigItem->qty);
-                } else {
-                    $soldPieces = (float)SaleItem::where('sale_id', $origSale->id)
-                        ->when($rPid, fn($q) => $q->where('product_id', $rPid))
-                        ->when($rColor, fn($q) => $q->where('color', $rColor))
-                        ->sum('total_pieces');
-
-                    if ($soldPieces <= 0) {
-                        $soldPieces = (float)SaleItem::where('sale_id', $origSale->id)
-                            ->when($rPid, fn($q) => $q->where('product_id', $rPid))
-                            ->sum('qty');
+            // Validate remaining returnable quantity ONLY when exchanging against an original invoice
+            if ($origSale) {
+                $pastReturns = SaleReturn::where('sale_id', $origSale->id)->with('items')->get();
+                $returnedQtyMap = [];
+                foreach ($pastReturns as $sr) {
+                    foreach ($sr->items as $srItem) {
+                        $key = ($srItem->product_id ?? 'm') . '_' . ($srItem->color ?? '');
+                        $returnedQtyMap[$key] = ($returnedQtyMap[$key] ?? 0) + (float)$srItem->qty;
                     }
                 }
 
-                $maxAllowed = max(0, $soldPieces - $alreadyReturned);
-                if ($rQty > $maxAllowed + 0.0001) {
-                    $prod = $rPid ? Product::find($rPid) : null;
-                    $prodName = $prod ? ($prod->item_name ?? 'Suit') : 'Item';
-                    throw new \Exception("Return quantity ({$rQty}) exceeds remaining returnable quantity ({$maxAllowed}) for '{$prodName}'.");
+                foreach ($request->ret_product_id as $idx => $rPid) {
+                    $rQty = (float)($request->ret_qty[$idx] ?? 0);
+                    if ($rQty <= 0) continue;
+
+                    $rSaleItemId = $request->ret_sale_item_id[$idx] ?? null;
+                    $rColor = $request->ret_color[$idx] ?? null;
+                    $key = ($rPid ?: 'm') . '_' . ($rColor ?? '');
+                    $alreadyReturned = (float)($returnedQtyMap[$key] ?? 0);
+
+                    if ($rSaleItemId && ($matchedOrigItem = $origSale->items->where('id', $rSaleItemId)->first())) {
+                        $soldPieces = (float)($matchedOrigItem->total_pieces > 0 ? $matchedOrigItem->total_pieces : $matchedOrigItem->qty);
+                    } else {
+                        $soldPieces = (float)SaleItem::where('sale_id', $origSale->id)
+                            ->when($rPid, fn($q) => $q->where('product_id', $rPid))
+                            ->when($rColor, fn($q) => $q->where('color', $rColor))
+                            ->sum('total_pieces');
+
+                        if ($soldPieces <= 0) {
+                            $soldPieces = (float)SaleItem::where('sale_id', $origSale->id)
+                                ->when($rPid, fn($q) => $q->where('product_id', $rPid))
+                                ->sum('qty');
+                        }
+                    }
+
+                    $maxAllowed = max(0, $soldPieces - $alreadyReturned);
+                    if ($rQty > $maxAllowed + 0.0001) {
+                        $prod = $rPid ? Product::find($rPid) : null;
+                        $prodName = $prod ? ($prod->item_name ?? 'Suit') : 'Item';
+                        throw new \Exception("Return quantity ({$rQty}) exceeds remaining returnable quantity ({$maxAllowed}) for '{$prodName}'.");
+                    }
+                    $returnedQtyMap[$key] = $alreadyReturned + $rQty;
                 }
-                // Accumulate in map in case same item appears twice in form
-                $returnedQtyMap[$key] = $alreadyReturned + $rQty;
             }
 
             // Generate Exchange Number, Return Invoice Number, Replacement Sale Invoice Number
@@ -515,19 +535,21 @@ class SaleExchangeController extends Controller
                 $newSaleInvoiceNo = Sale::generateInvoiceNo();
             }
 
+            $origInvLabel = $origSale ? "Orig Inv #{$origSale->invoice_no}" : "Direct Exchange";
+
             // ------------------------------------------------------------------
-            // STEP 1: Process Returned Suit(s) -> SaleReturn + Good/Damaged Stock
+            // STEP 1: Process Returned Product(s) -> SaleReturn + Good/Damaged Stock
             // ------------------------------------------------------------------
             $saleReturn = SaleReturn::create([
-                'sale_id' => $origSale->id,
+                'sale_id' => $origSale ? $origSale->id : null,
                 'return_type' => 'exchange',
                 'return_invoice' => $nextReturnInvoice,
                 'customer_id' => $customerId,
                 'warehouse_id' => $warehouseId,
                 'return_date' => $exchangeDate,
                 'refund_type' => 'exchange',
-                'return_reason' => 'Suit Exchange #' . $exchangeNo,
-                'remarks' => "Suit Exchange #{$exchangeNo} (Original Inv #{$origSale->invoice_no} -> New Inv #{$newSaleInvoiceNo})",
+                'return_reason' => ($origSale ? 'Suit Exchange #' : 'Direct Exchange #') . $exchangeNo,
+                'remarks' => "Exchange #{$exchangeNo} ({$origInvLabel} -> New Inv #{$newSaleInvoiceNo})",
                 'status' => 'posted',
             ]);
 
@@ -618,22 +640,24 @@ class SaleExchangeController extends Controller
             ]);
 
             // Update Original Sale Status if 100% of original pieces are now returned
-            $origSoldTotal = (float)$origSale->items->sum('total_pieces');
-            $origReturnedTotal = (float)SaleReturnItem::join('sale_returns', 'sale_returns.id', '=', 'sale_return_items.sale_return_id')
-                ->where('sale_returns.sale_id', $origSale->id)
-                ->sum('sale_return_items.qty');
-            if ($origSoldTotal > 0 && $origReturnedTotal >= $origSoldTotal - 0.0001) {
-                $origSale->update(['sale_status' => 'returned']);
+            if ($origSale) {
+                $origSoldTotal = (float)$origSale->items->sum('total_pieces');
+                $origReturnedTotal = (float)SaleReturnItem::join('sale_returns', 'sale_returns.id', '=', 'sale_return_items.sale_return_id')
+                    ->where('sale_returns.sale_id', $origSale->id)
+                    ->sum('sale_return_items.qty');
+                if ($origSoldTotal > 0 && $origReturnedTotal >= $origSoldTotal - 0.0001) {
+                    $origSale->update(['sale_status' => 'returned']);
+                }
             }
 
             // ------------------------------------------------------------------
-            // STEP 2: Process Replacement Suit(s) -> New Sale + Stock Out
+            // STEP 2: Process Replacement Product(s) -> New Sale + Stock Out
             // ------------------------------------------------------------------
             $replacementSale = Sale::create([
                 'customer_id' => $customerId,
                 'user_id' => auth()->id() ?? 1,
-                'walkin_name' => $isWalkin ? ($origSale->walkin_name ?? 'Walking Customer') : null,
-                'reference' => 'Exchange for ' . $origSale->invoice_no,
+                'walkin_name' => $isWalkin ? (($origSale && $origSale->walkin_name) ? $origSale->walkin_name : 'Walk-in Customer') : null,
+                'reference' => $origSale ? ('Exchange for ' . $origSale->invoice_no) : ('Direct Exchange #' . $exchangeNo),
                 'sale_status' => 'posted',
                 'is_booking' => 0,
                 'invoice_no' => $newSaleInvoiceNo,
@@ -762,26 +786,66 @@ class SaleExchangeController extends Controller
                 : null;
 
             $paidAmount = 0;
+            $cashTendered = 0;
+            $changeAmount = 0;
             $refundAmount = 0;
             $creditAmount = 0;
             $saleDueAmount = 0;
             $salePaymentStatus = 'paid';
 
             if ($difference > 0.009) {
-                // Case A: Naya suit mehnga -> Customer pays extra ($difference)
+                // Case A: Replacement product costs more -> Customer pays extra ($difference)
                 $extraPayable = $difference;
+                $rawPaid = $request->input('paid_amount');
+
                 if ($isWalkin) {
+                    if ($settlementType === 'extra_credit') {
+                        throw ValidationException::withMessages([
+                            'settlement_type' => 'Walk-in customers cannot leave an exchange balance unpaid or on credit. Full Cash or Bank payment is required.',
+                        ]);
+                    }
                     $settlementType = ($settlementType === 'extra_bank') ? 'extra_bank' : 'extra_cash';
+                    if (empty($selectedAccId)) {
+                        throw ValidationException::withMessages([
+                            'payment_account_id' => 'Please select a Cash or Bank account to collect the extra payment of Rs. ' . number_format($extraPayable, 2) . '.',
+                        ]);
+                    }
+                    if ($rawPaid === null || $rawPaid === '' || (float)$rawPaid + 0.009 < $extraPayable) {
+                        $entered = (float)($rawPaid ?? 0);
+                        throw ValidationException::withMessages([
+                            'paid_amount' => 'Walk-in customer must pay the full extra amount (Rs. ' . number_format($extraPayable, 2) . '). Received: Rs. ' . number_format($entered, 2) . '.',
+                        ]);
+                    }
+                    $cashTendered = round((float)$rawPaid, 2);
                     $paidAmount = $extraPayable;
+                    $changeAmount = max(0, round($cashTendered - $extraPayable, 2));
                 } else {
                     if (!in_array($settlementType, ['extra_cash', 'extra_bank', 'extra_credit'], true)) {
                         $settlementType = 'extra_cash';
                     }
                     if ($settlementType === 'extra_credit') {
-                        $inputPaid = (float)($request->input('paid_amount', 0));
+                        $inputPaid = (float)($rawPaid ?? 0);
                         $paidAmount = min($extraPayable, max(0, round($inputPaid, 2)));
+                        $cashTendered = $paidAmount;
+                        if ($paidAmount > 0 && empty($selectedAccId)) {
+                            throw ValidationException::withMessages([
+                                'payment_account_id' => 'Please select a Cash or Bank account for the partial payment received.',
+                            ]);
+                        }
                     } else {
+                        if (empty($selectedAccId)) {
+                            throw ValidationException::withMessages([
+                                'payment_account_id' => 'Please select a Cash or Bank account to receive extra payment.',
+                            ]);
+                        }
+                        if ($rawPaid !== null && $rawPaid !== '' && (float)$rawPaid + 0.009 < $extraPayable) {
+                            throw ValidationException::withMessages([
+                                'paid_amount' => 'Full Cash/Bank payment (Rs. ' . number_format($extraPayable, 2) . ') is required, or select Customer Ledger / Partial Payment.',
+                            ]);
+                        }
+                        $cashTendered = ($rawPaid !== null && $rawPaid !== '') ? round((float)$rawPaid, 2) : $extraPayable;
                         $paidAmount = $extraPayable;
+                        $changeAmount = max(0, round($cashTendered - $extraPayable, 2));
                     }
                 }
                 $saleDueAmount = max(0, round($extraPayable - $paidAmount, 2));
@@ -789,7 +853,11 @@ class SaleExchangeController extends Controller
                 $salePaymentStatus = $saleDueAmount > 0 ? ($paidAmount > 0 ? 'partial' : 'unpaid') : 'paid';
 
                 $payAccId = $selectedAccId ?: ($settlementType === 'extra_bank' ? $this->resolveBankAccountId($cashAccountId) : $cashAccountId);
-                $selectedAccId = $payAccId;
+                if ($paidAmount > 0) {
+                    $selectedAccId = $payAccId;
+                } else {
+                    $selectedAccId = null;
+                }
 
                 if ($isWalkin) {
                     // Direct Receipt Voucher: Dr Cash/Bank, Cr Sales Revenue
@@ -800,7 +868,7 @@ class SaleExchangeController extends Controller
                         'party_type' => null,
                         'party_id' => null,
                         'payment_from' => 'Walk-in',
-                        'remarks' => "Extra Payment Received for Walk-in Suit Exchange #{$exchangeNo} (Inv #{$origSale->invoice_no})",
+                        'remarks' => "Extra Payment Received for Walk-in Exchange #{$exchangeNo} ({$origInvLabel})",
                     ], [
                         [
                             'account_id' => $payAccId,
@@ -823,19 +891,19 @@ class SaleExchangeController extends Controller
                         'status' => VoucherMaster::STATUS_POSTED,
                         'party_type' => Customer::class,
                         'party_id' => $customer->id,
-                        'remarks' => "Price Difference Receivable for Suit Exchange #{$exchangeNo} (Inv #{$origSale->invoice_no})",
+                        'remarks' => "Price Difference Receivable for Exchange #{$exchangeNo} ({$origInvLabel})",
                     ], [
                         [
                             'account_id' => $arAccountId,
                             'debit' => $extraPayable,
                             'credit' => 0,
-                            'narration' => "Suit Exchange Difference #{$exchangeNo}",
+                            'narration' => "Exchange Difference #{$exchangeNo}",
                         ],
                         [
                             'account_id' => $salesRevenueId,
                             'debit' => 0,
                             'credit' => $extraPayable,
-                            'narration' => "Suit Exchange Extra Sale Value #{$exchangeNo}",
+                            'narration' => "Exchange Extra Sale Value #{$exchangeNo}",
                         ],
                     ], auth()->id());
 
@@ -845,7 +913,7 @@ class SaleExchangeController extends Controller
                     CustomerLedger::create([
                         'customer_id' => $customer->id,
                         'admin_or_user_id' => auth()->id() ?? 1,
-                        'description' => "Suit Exchange #{$exchangeNo}: Extra Payable (Orig Inv #{$origSale->invoice_no} -> New Inv #{$newSaleInvoiceNo})",
+                        'description' => "Exchange #{$exchangeNo}: Extra Payable ({$origInvLabel} -> New Inv #{$newSaleInvoiceNo})",
                         'previous_balance' => $prevBal,
                         'closing_balance' => $balAfterInv,
                         'opening_balance' => 0,
@@ -861,7 +929,7 @@ class SaleExchangeController extends Controller
                             'status' => VoucherMaster::STATUS_POSTED,
                             'party_type' => Customer::class,
                             'party_id' => $customer->id,
-                            'remarks' => "Extra Payment Received for Suit Exchange #{$exchangeNo}",
+                            'remarks' => "Extra Payment Received for Exchange #{$exchangeNo}",
                         ], [
                             [
                                 'account_id' => $payAccId,
@@ -881,7 +949,7 @@ class SaleExchangeController extends Controller
                         CustomerLedger::create([
                             'customer_id' => $customer->id,
                             'admin_or_user_id' => auth()->id() ?? 1,
-                            'description' => "Payment Received for Suit Exchange #{$exchangeNo}",
+                            'description' => "Payment Received for Exchange #{$exchangeNo}",
                             'previous_balance' => $balAfterInv,
                             'closing_balance' => $finalBal,
                             'opening_balance' => 0,
@@ -892,13 +960,28 @@ class SaleExchangeController extends Controller
                     $customer->save();
                 }
             } elseif ($difference < -0.009) {
-                // Case B: Naya suit sasta -> Customer refund ya credit ($dueBack)
+                // Case B: Returned product costs more -> Store must refund ($dueBack) at the moment (or credit registered customer)
                 $dueBack = abs($difference);
                 if ($isWalkin) {
+                    if ($settlementType === 'customer_credit') {
+                        throw ValidationException::withMessages([
+                            'settlement_type' => 'Walk-in customers cannot hold store credit. Please refund via Cash or Bank at the moment.',
+                        ]);
+                    }
                     $settlementType = ($settlementType === 'bank_refund') ? 'bank_refund' : 'cash_refund';
+                    if (empty($selectedAccId)) {
+                        throw ValidationException::withMessages([
+                            'payment_account_id' => 'Please select a Cash or Bank account to pay the instant refund of Rs. ' . number_format($dueBack, 2) . '.',
+                        ]);
+                    }
                 } else {
                     if (!in_array($settlementType, ['cash_refund', 'bank_refund', 'customer_credit'], true)) {
                         $settlementType = 'customer_credit';
+                    }
+                    if ($settlementType !== 'customer_credit' && empty($selectedAccId)) {
+                        throw ValidationException::withMessages([
+                            'payment_account_id' => 'Please select a Cash or Bank account to pay the refund.',
+                        ]);
                     }
                 }
 
@@ -922,7 +1005,7 @@ class SaleExchangeController extends Controller
                         'party_type' => null,
                         'party_id' => null,
                         'payment_from' => 'Walk-in',
-                        'remarks' => "Refund Paid for Walk-in Suit Exchange #{$exchangeNo} (Inv #{$origSale->invoice_no})",
+                        'remarks' => "Refund Paid for Walk-in Exchange #{$exchangeNo} ({$origInvLabel})",
                     ], [
                         [
                             'account_id' => $salesRevenueId,
@@ -947,7 +1030,7 @@ class SaleExchangeController extends Controller
                         'status' => VoucherMaster::STATUS_POSTED,
                         'party_type' => Customer::class,
                         'party_id' => $customer->id,
-                        'remarks' => "Credit Note for Suit Exchange #{$exchangeNo} (Lower Price Replacement)",
+                        'remarks' => "Credit Note for Exchange #{$exchangeNo} (Lower Price Replacement)",
                     ], [
                         [
                             'account_id' => $salesRevenueId,
@@ -969,7 +1052,7 @@ class SaleExchangeController extends Controller
                     CustomerLedger::create([
                         'customer_id' => $customer->id,
                         'admin_or_user_id' => auth()->id() ?? 1,
-                        'description' => "Credit Note for Suit Exchange #{$exchangeNo} (Orig Inv #{$origSale->invoice_no} -> New Inv #{$newSaleInvoiceNo})",
+                        'description' => "Credit Note for Exchange #{$exchangeNo} ({$origInvLabel} -> New Inv #{$newSaleInvoiceNo})",
                         'previous_balance' => $prevBal,
                         'closing_balance' => $balAfterCredit,
                         'opening_balance' => 0,
@@ -985,7 +1068,7 @@ class SaleExchangeController extends Controller
                             'status' => VoucherMaster::STATUS_POSTED,
                             'party_type' => Customer::class,
                             'party_id' => $customer->id,
-                            'remarks' => "Refund Paid for Suit Exchange #{$exchangeNo}",
+                            'remarks' => "Refund Paid for Exchange #{$exchangeNo}",
                         ], [
                             [
                                 'account_id' => $arAccountId,
@@ -1005,7 +1088,7 @@ class SaleExchangeController extends Controller
                         CustomerLedger::create([
                             'customer_id' => $customer->id,
                             'admin_or_user_id' => auth()->id() ?? 1,
-                            'description' => "Refund Paid for Suit Exchange #{$exchangeNo}",
+                            'description' => "Refund Paid for Exchange #{$exchangeNo}",
                             'previous_balance' => $balAfterCredit,
                             'closing_balance' => $finalBal,
                             'opening_balance' => 0,
@@ -1040,7 +1123,8 @@ class SaleExchangeController extends Controller
                 'total_extradiscount' => $extraDiscount,
                 'total_net' => $replacementNetTotal,
                 'total_items' => $repQtyTotal,
-                'cash' => $paidAmount,
+                'cash' => $cashTendered > 0 ? $cashTendered : $paidAmount,
+                'change' => $changeAmount,
                 'paid_amount' => $paidAmount,
                 'due_amount' => $saleDueAmount,
                 'payment_status' => $salePaymentStatus,
@@ -1050,7 +1134,8 @@ class SaleExchangeController extends Controller
             $exchange = SaleExchange::create([
                 'exchange_no' => $exchangeNo,
                 'exchange_date' => $exchangeDate,
-                'original_sale_id' => $origSale->id,
+                'exchange_type' => $exchangeType,
+                'original_sale_id' => $origSale ? $origSale->id : null,
                 'sale_return_id' => $saleReturn->id,
                 'replacement_sale_id' => $replacementSale->id,
                 'customer_id' => $customerId,
@@ -1073,13 +1158,19 @@ class SaleExchangeController extends Controller
                 return redirect()->route('sale.exchange.print', $exchange->id);
             }
 
-            return redirect()->route('sale.exchange.index')->with('success', "Suit Exchange #{$exchangeNo} completed successfully.");
+            return redirect()->route('sale.exchange.index')->with('success', "Exchange #{$exchangeNo} completed successfully.");
+        } catch (ValidationException $ve) {
+            DB::rollBack();
+            if ($formToken) {
+                Cache::forget('ex_submit_' . $formToken);
+            }
+            throw $ve;
         } catch (\Throwable $e) {
             DB::rollBack();
             if ($formToken) {
                 Cache::forget('ex_submit_' . $formToken);
             }
-            return back()->withInput()->with('error', 'Error processing Suit Exchange: ' . $e->getMessage());
+            return back()->withInput()->with('error', 'Error processing Exchange: ' . $e->getMessage());
         }
     }
 

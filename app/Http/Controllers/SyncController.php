@@ -2054,6 +2054,8 @@ class SyncController extends Controller
         }
         if ($origSale) {
             $eData['original_sale_id'] = $origSale->id;
+        } else {
+            $eData['original_sale_id'] = null;
         }
 
         $ret = $retUuid ? \App\Models\SaleReturn::where('uuid', $retUuid)->first() : null;

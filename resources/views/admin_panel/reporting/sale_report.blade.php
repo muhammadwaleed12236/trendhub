@@ -160,7 +160,7 @@
                 {{-- Cashier / User --}}
                 <div class="sale-filter-group" style="margin-right: 18px;">
                     <label for="user_id_desk" class="sale-filter-label">Cashier:</label>
-                    <select name="user_id" id="user_id_desk" class="form-select form-select-sm fw-bold userIdInput" style="height: 36px; width: 140px; font-size: .78rem; border-radius: 6px;">
+                    <select name="user_id" id="user_id_desk" class="form-control form-control-sm fw-bold userIdInput" style="height: 36px; width: 145px; font-size: .78rem; border-radius: 6px; padding-top: 4px; padding-bottom: 4px;">
                         <option value="">All Cashiers</option>
                         @if(isset($users))
                             @foreach($users as $u)
@@ -430,79 +430,100 @@
                         grandReturn = 0;
 
                     salesData.forEach((s, i) => {
-                        let products = s.product.split(',').join('<br>');
-                        let qtyArr = s.qty.split(',');
-                        let qtyPiecesArr = s.total_pieces ? s.total_pieces.split(',') : (s.qty_decimal ? s.qty_decimal.split(',') : qtyArr);
-                        let price = s.per_price.split(',').join('<br>');
-                        let total = s.per_total.split(',').join('<br>');
+                        let products = String(s.product || '-').split(',').join('<br>');
+                        let qtyArr = String(s.qty || '0').split(',');
+                        let qtyPiecesArr = s.total_pieces ? String(s.total_pieces).split(',') : (s.qty_decimal ? String(s.qty_decimal).split(',') : qtyArr);
+                        let price = String(s.per_price || '0').split(',').join('<br>');
+                        let total = String(s.per_total || '0').split(',').join('<br>');
 
-                        let rowQty = qtyPiecesArr.reduce((a, b) => parseFloat(a) + parseFloat(b), 0);
+                        let rowQty = qtyPiecesArr.reduce((a, b) => (parseFloat(a) || 0) + (parseFloat(b) || 0), 0);
                         grandQty += rowQty;
 
-                        let rowTotal = s.per_total.split(',').reduce((a, b) => parseFloat(a) + parseFloat(b), 0);
-                        grandTotal += parseFloat(rowTotal);
-                        grandNet += parseFloat(s.total_net);
+                        let rowGross = (s.gross_amount !== undefined)
+                            ? parseFloat(s.gross_amount)
+                            : String(s.per_total || '0').split(',').reduce((a, b) => (parseFloat(a) || 0) + (parseFloat(b) || 0), 0);
+                        grandTotal += rowGross;
+
+                        let rowNet = parseFloat(s.total_net) || 0;
+                        grandNet += rowNet;
 
                         let returnHtml = "";
-                        let returnTotal = 0;
+                        let returnTotal = (s.return_deduction !== undefined) ? (parseFloat(s.return_deduction) || 0) : 0;
                         if (s.returns && s.returns.length > 0) {
+                            let computedRet = 0;
                             s.returns.forEach(r => {
-                                returnHtml += `<span class="text-danger fw-semibold">${r.product} (${r.qty}) - ${r.per_total}</span><br>`;
-                                returnTotal += parseFloat(r.per_total);
+                                returnHtml += `<span class="text-danger font-weight-bold">${r.product} (${r.qty}) - Rs ${parseFloat(r.per_total || 0).toLocaleString()}</span><br>`;
+                                computedRet += parseFloat(r.per_total) || 0;
                             });
+                            if (s.return_deduction === undefined) {
+                                returnTotal = computedRet;
+                            }
                         }
                         grandReturn += returnTotal;
 
+                        let rowClass = '';
+                        let invBadge = '';
+                        if (s.row_type === 'direct_return') {
+                            rowClass = 'style="background:#fef2f2;"';
+                            invBadge = '<br><span class="badge badge-danger" style="font-size:10px;">DIRECT RETURN</span>';
+                        } else if (s.row_type === 'exchange') {
+                            rowClass = 'style="background:#f0f9ff;"';
+                            invBadge = '<br><span class="badge badge-info" style="font-size:10px;">EXCHANGE</span>';
+                        }
+                        let invDisp = s.invoice_no || ('INVSLE-' + s.id);
+                        let netClass = rowNet < 0 ? 'text-danger' : 'text-dark';
+
                         // Desktop Row
-                        html += `<tr data-qty="${rowQty}" data-total="${rowTotal}" data-net="${s.total_net}" data-return="${returnTotal}">
+                        html += `<tr ${rowClass} data-qty="${rowQty}" data-total="${rowGross}" data-net="${rowNet}" data-return="${returnTotal}">
                             <td>${i+1}</td>
                             <td class="small text-nowrap">${s.created_at}</td>
-                            <td class="font-monospace fw-bold text-primary">INVSLE-${s.id}</td>
+                            <td class="font-monospace font-weight-bold text-primary">${invDisp}${invBadge}</td>
                             <td>${s.customer_name ?? '-'}</td>
-                            <td><span class="badge bg-light text-dark border px-2 py-1"><i class="fas fa-user-circle text-primary me-1"></i>${s.cashier || 'System'}</span></td>
+                            <td><span class="badge badge-light text-dark border px-2 py-1"><i class="fas fa-user-circle text-primary mr-1"></i>${s.cashier || 'System'}</span></td>
                             <td>${s.reference ?? '-'}</td>
                             <td>${products}</td>
-                            <td class="fw-semibold">${qtyArr.join('<br>')}</td>
+                            <td class="font-weight-bold">${qtyArr.join('<br>')}</td>
                             <td>${price}</td>
                             <td>${total}</td>
-                            <td class="fw-bold text-dark">${parseFloat(s.total_net).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+                            <td class="font-weight-bold ${netClass}">${rowNet.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                             <td>${returnHtml || '-'}</td>
                         </tr>`;
 
                         // Mobile Card
                         mobHtml += `
-                        <div class="mob-card p-2.5 p-2 mb-2 mob-sale-card" data-search="${(s.product + ' INVSLE-' + s.id + ' ' + (s.customer_name||'') + ' ' + (s.cashier||'') + ' ' + (s.reference||'')).toLowerCase()}">
+                        <div class="mob-card p-2.5 p-2 mb-2 mob-sale-card" data-search="${(s.product + ' ' + invDisp + ' ' + (s.customer_name||'') + ' ' + (s.cashier||'') + ' ' + (s.reference||'')).toLowerCase()}">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <div class="d-flex align-items-center gap-1">
-                                    <span class="badge bg-light text-muted border" style="font-size: 10px;">#${i+1}</span>
-                                    <span class="badge bg-light text-primary border font-monospace fw-bold" style="font-size: 11px;">INVSLE-${s.id}</span>
+                                <div class="d-flex align-items-center">
+                                    <span class="badge badge-light text-muted border mr-1" style="font-size: 10px;">#${i+1}</span>
+                                    <span class="badge badge-light text-primary border font-monospace font-weight-bold" style="font-size: 11px;">${invDisp}</span>
+                                    ${s.row_type === 'direct_return' ? '<span class="badge badge-danger ml-1" style="font-size:9px;">RETURN</span>' : (s.row_type === 'exchange' ? '<span class="badge badge-info ml-1" style="font-size:9px;">EXCHANGE</span>' : '')}
                                 </div>
                                 <small class="text-muted" style="font-size: 10.5px;">${s.created_at}</small>
                             </div>
                             <div class="mb-1">
                                 <div class="d-flex align-items-center justify-content-between">
-                                    <strong class="text-dark" style="font-size: 12.5px;">${s.customer_name ?? 'Walking Customer'}</strong>
-                                    <span class="badge bg-light text-dark border" style="font-size: 10px;"><i class="fas fa-user-circle text-primary me-1"></i>${s.cashier || 'System'}</span>
+                                    <strong class="text-dark" style="font-size: 12.5px;">${s.customer_name ?? 'Walk-in Customer'}</strong>
+                                    <span class="badge badge-light text-dark border" style="font-size: 10px;"><i class="fas fa-user-circle text-primary mr-1"></i>${s.cashier || 'System'}</span>
                                 </div>
                                 <small class="text-muted" style="font-size: 10.5px;">Ref: ${s.reference ?? '-'}</small>
                             </div>
                             <div class="bg-light rounded p-2 mb-1" style="font-size: 11px;">
-                                <span class="fw-semibold text-secondary d-block mb-1">Products:</span>
+                                <span class="font-weight-bold text-secondary d-block mb-1">Products:</span>
                                 <div>${products}</div>
                             </div>
                             <div class="border-top pt-2">
-                                <div class="row g-1 text-center" style="font-size: 11px;">
-                                    <div class="col-4 border-end">
+                                <div class="row text-center" style="font-size: 11px;">
+                                    <div class="col-4 border-right">
                                         <span class="text-muted d-block" style="font-size: 10px;">Qty</span>
                                         <strong class="text-dark">${rowQty}</strong>
                                     </div>
-                                    <div class="col-4 border-end">
+                                    <div class="col-4 border-right">
                                         <span class="text-muted d-block" style="font-size: 10px;">Gross</span>
-                                        <strong class="text-dark">Rs ${parseFloat(rowTotal).toLocaleString(undefined, {minimumFractionDigits:2})}</strong>
+                                        <strong class="text-dark">Rs ${parseFloat(rowGross).toLocaleString(undefined, {minimumFractionDigits:2})}</strong>
                                     </div>
                                     <div class="col-4">
                                         <span class="text-muted d-block" style="font-size: 10px;">Net Sale</span>
-                                        <strong class="text-success">Rs ${parseFloat(s.total_net).toLocaleString(undefined, {minimumFractionDigits:2})}</strong>
+                                        <strong class="${rowNet < 0 ? 'text-danger' : 'text-success'}">Rs ${parseFloat(rowNet).toLocaleString(undefined, {minimumFractionDigits:2})}</strong>
                                     </div>
                                 </div>
                             </div>
@@ -510,8 +531,8 @@
                     });
 
                     // Grand total row inside desktop table
-                    html += `<tr class="fw-bold bg-light" id="grandTotalRow">
-                        <td colspan="7" class="text-end">Grand Total:</td>
+                    html += `<tr class="font-weight-bold bg-light" id="grandTotalRow">
+                        <td colspan="7" class="text-right">Grand Total:</td>
                         <td id="grandQty">${grandQty.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                         <td>-</td>
                         <td id="grandTotal">${grandTotal.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
@@ -520,9 +541,12 @@
                     </tr>`;
 
                     $('#saleBody').html(html);
-                    $('#saleMobileContainer').html(mobHtml || '<div class="card border-0 shadow-sm rounded-3 text-center py-4 bg-white"><div class="card-body py-4 text-muted"><i class="fas fa-folder-open fa-2x mb-2 text-secondary"></i><p class="small fw-bold mb-0">No Sales Data Found</p></div></div>');
+                    $('#saleMobileContainer').html(mobHtml || '<div class="card border-0 shadow-sm rounded text-center py-4 bg-white"><div class="card-body py-4 text-muted"><i class="fas fa-folder-open fa-2x mb-2 text-secondary"></i><p class="small font-weight-bold mb-0">No Sales Data Found</p></div></div>');
 
-                    updateSingleLineSummary(salesData.length, grandQty, grandTotal, grandReturn, grandNet);
+                    let kpiGross = (summary.gross_sale !== undefined) ? parseFloat(summary.gross_sale) : grandTotal;
+                    let kpiRet   = (summary.total_returns !== undefined) ? parseFloat(summary.total_returns) : grandReturn;
+                    let kpiNet   = (summary.net_sale !== undefined) ? parseFloat(summary.net_sale) : grandNet;
+                    updateSingleLineSummary(salesData.length, grandQty, kpiGross, kpiRet, kpiNet);
                 }
             });
         });
@@ -601,6 +625,9 @@
             link.click();
             document.body.removeChild(link);
         });
+
+        // Auto-load report on initial page visit
+        $('.btnSearchTrigger').first().trigger('click');
 
     });
 </script>

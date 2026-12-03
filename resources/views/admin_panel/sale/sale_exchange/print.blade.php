@@ -65,7 +65,7 @@
             </div>
             <div style="text-align: right;">
                 <p><strong>Exchange Date:</strong> {{ \Carbon\Carbon::parse($exchange->exchange_date)->format('d/m/Y') }}</p>
-                <p><strong>Original Invoice:</strong> #{{ $exchange->originalSale->invoice_no ?? 'N/A' }}</p>
+                <p><strong>Original Invoice:</strong> {{ $exchange->originalSale ? ('#' . $exchange->originalSale->invoice_no) : 'Direct Exchange (No Invoice)' }}</p>
                 <p><strong>Replacement Invoice:</strong> #{{ $exchange->replacementSale->invoice_no ?? 'N/A' }}</p>
             </div>
         </div>

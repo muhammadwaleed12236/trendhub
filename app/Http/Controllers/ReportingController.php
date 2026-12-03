@@ -1066,9 +1066,26 @@ class ReportingController extends Controller
                 $custCogs += (float) ($item->total_pieces ?? 0) * $avgPrice;
             }
 
+            // Deduct any Returns / Exchanges for this customer in range
+            $custRetQuery = DB::table('sale_return_items as sri')
+                ->join('sale_returns as sr', 'sr.id', '=', 'sri.sale_return_id')
+                ->where('sr.customer_id', $customer->id);
+            if ($start && $end) {
+                $custRetQuery->whereBetween('sr.created_at', [$start, $end]);
+            }
+            $custRetItems = $custRetQuery->select('sri.product_id', 'sri.qty', 'sri.line_total', 'sri.purchase_price')->get();
+            foreach ($custRetItems as $rIt) {
+                $custRevenue -= (float) $rIt->line_total;
+                $rAvg = (float) ($rIt->purchase_price ?? 0);
+                if ($rAvg <= 0 && $rIt->product_id) {
+                    $rAvg = (float) ($avgPriceMap[$rIt->product_id] ?? 0);
+                }
+                $custCogs -= (float) ($rIt->qty ?? 0) * $rAvg;
+            }
+
             $custProfit = $custRevenue - $custCogs;
 
-            if ($custRevenue > 0) {
+            if ($custRevenue != 0 || $custSaleItems->isNotEmpty()) {
                 $customerProfits[] = [
                     'id' => $customer->id,
                     'name' => $customer->customer_name,
@@ -1235,14 +1252,14 @@ class ReportingController extends Controller
             $start = $request->start_date;
             $end = $request->end_date;
 
-            // Use Eloquent to handle relations and new table structure
-            $query = \App\Models\Sale::with(['user', 'customer_relation', 'items.product', 'returns']);
+            $startDt = $start ? \Carbon\Carbon::parse($start)->format('Y-m-d H:i:s') : null;
+            $endDt   = $end   ? \Carbon\Carbon::parse($end)->format('Y-m-d H:i:s')   : null;
 
-            if ($start && $end) {
-                $query->whereBetween('created_at', [
-                    \Carbon\Carbon::parse($start)->format('Y-m-d H:i:s'),
-                    \Carbon\Carbon::parse($end)->format('Y-m-d H:i:s')
-                ]);
+            // Load sales with relations
+            $query = \App\Models\Sale::with(['user', 'customer_relation', 'items.product', 'returns.items.product']);
+
+            if ($startDt && $endDt) {
+                $query->whereBetween('created_at', [$startDt, $endDt]);
             }
 
             if ($request->filled('user_id')) {
@@ -1251,183 +1268,101 @@ class ReportingController extends Controller
 
             $sales = $query->orderBy('created_at', 'asc')->get();
 
-            // Transform to match the structure expected by the frontend (CSV strings)
-            $transformed = $sales->map(function ($sale) {
-                // Construct comma-separated strings for legacy frontend support
-                $productNames = $sale->items->map(function ($item) {
-                    if (!$item->product) {
-                        return $item->is_manual ? ($item->product_name ?? 'Manual Product') . ' (Manual)' : 'Unknown';
-                    }
-                    
-                    $vStr = '';
-                    if (!empty($item->color)) {
-                        $itemVariant = [];
-                        $b64Decoded = base64_decode($item->color, true);
-                        if ($b64Decoded !== false) {
-                            $json = json_decode($b64Decoded, true);
-                            if (is_array($json)) {
-                                $itemVariant = $json;
-                            }
-                        }
-                        if (empty($itemVariant)) {
-                            $json = json_decode($item->color, true);
-                            if (is_array($json)) {
-                                $itemVariant = $json;
-                            }
-                        }
+            // Preload SaleExchanges keyed by replacement_sale_id
+            $saleIds = $sales->pluck('id')->all();
+            $exchangesByRepSaleId = !empty($saleIds)
+                ? \App\Models\SaleExchange::with(['saleReturn.items.product', 'originalSale'])
+                    ->whereIn('replacement_sale_id', $saleIds)
+                    ->get()
+                    ->keyBy('replacement_sale_id')
+                : collect();
 
-                        if (!empty($itemVariant)) {
-                            $sizeVal = $itemVariant['size'] ?? ($itemVariant['size_val'] ?? '');
-                            $colorVal = $itemVariant['color'] ?? ($itemVariant['color_val'] ?? '');
-                            $vParts = array_filter([$sizeVal, $colorVal]);
-                            if (count($vParts) > 0) {
-                                $vStr = ' (' . implode(' | ', $vParts) . ')';
-                            }
-                        } else {
-                            $vStr = ' (' . $item->color . ')';
-                        }
+            // Helper closure for formatting variant string
+            $formatVariantLabel = function ($rawColor) {
+                if (empty($rawColor)) return '';
+                $itemVariant = [];
+                $b64Decoded = base64_decode((string)$rawColor, true);
+                if ($b64Decoded !== false) {
+                    $json = json_decode($b64Decoded, true);
+                    if (is_array($json)) $itemVariant = $json;
+                }
+                if (empty($itemVariant)) {
+                    $json = json_decode((string)$rawColor, true);
+                    if (is_array($json)) $itemVariant = $json;
+                }
+                if (!empty($itemVariant)) {
+                    $sizeVal = $itemVariant['size'] ?? ($itemVariant['size_val'] ?? '');
+                    $colorVal = $itemVariant['color'] ?? ($itemVariant['color_val'] ?? '');
+                    $vParts = array_filter([$sizeVal, $colorVal]);
+                    if (count($vParts) > 0) {
+                        return ' (' . implode(' | ', $vParts) . ')';
                     }
-                    return $item->product->item_name . $vStr;
+                    return '';
+                }
+                return ' (' . $rawColor . ')';
+            };
+
+            $formatReturnObj = function ($ret) use ($formatVariantLabel) {
+                $retItems = $ret->items;
+                if ($retItems && $retItems->count() > 0) {
+                    $pNames = $retItems->map(function ($i) use ($formatVariantLabel) {
+                        if ($i->product) {
+                            return $i->product->item_name . $formatVariantLabel($i->color);
+                        }
+                        if ($i->is_manual) {
+                            return ($i->product_name ?? 'Manual Product') . ' (Manual)';
+                        }
+                        return $i->product_name ?? 'Unknown';
+                    })->implode(', ');
+                    $pQtys = $retItems->pluck('qty')->implode(', ');
+                    $pTotal = (float)$retItems->sum('line_total');
+                } else {
+                    $pNames = $ret->product ?? '-';
+                    $pQtys = $ret->qty ?? 0;
+                    $pTotal = (float)($ret->net_amount ?? 0);
+                }
+
+                return [
+                    'return_invoice' => $ret->return_invoice,
+                    'return_type'    => $ret->return_type,
+                    'product'        => $pNames,
+                    'qty'            => $pQtys,
+                    'per_total'      => $pTotal,
+                ];
+            };
+
+            $totalCogs = 0;
+
+            // Transform Sales + Exchange Replacement rows
+            $transformed = $sales->map(function ($sale) use ($exchangesByRepSaleId, $formatVariantLabel, $formatReturnObj, &$totalCogs) {
+                $productNames = $sale->items->map(function ($item) use ($formatVariantLabel) {
+                    if (!$item->product) {
+                        return $item->is_manual ? ($item->product_name ?? 'Manual Product') . ' (Manual)' : ($item->product_name ?? 'Unknown');
+                    }
+                    return $item->product->item_name . $formatVariantLabel($item->color);
                 })->implode(',');
 
-                // Use SKU or Name as per preference, usually Name for reports
                 $productCodes = $sale->items->map(function ($item) {
                     return $item->product ? $item->product->item_code : ($item->is_manual ? 'MANUAL' : '-');
                 })->implode(',');
 
-                // Use formatted string for display, and decimal for calculation
                 $qtys = $sale->items->map(function ($item) {
                     $ppb = $item->product && $item->product->pieces_per_box > 0 ? (int) $item->product->pieces_per_box : 1;
                     $tp = (int) $item->total_pieces;
                     $mode = $item->product ? $item->product->size_mode : 'by_pieces';
-                    
+
                     if ($mode == 'by_pieces') {
                         return $tp . ' Pcs';
-                    } else {
-                        $b = floor($tp / $ppb);
-                        $l = $tp % $ppb;
-                        $uom = $mode == 'by_cartons' ? 'Ctn' : 'Box';
-                        if ($b > 0 && $l > 0) {
-                            return $b . ' ' . $uom . ' + ' . $l . ' Pcs';
-                        } elseif ($b > 0) {
-                            return $b . ' ' . $uom;
-                        } else {
-                            return $l . ' Pcs';
-                        }
                     }
+                    $b = floor($tp / $ppb);
+                    $l = $tp % $ppb;
+                    $uom = $mode == 'by_cartons' ? 'Ctn' : 'Box';
+                    if ($b > 0 && $l > 0) return $b . ' ' . $uom . ' + ' . $l . ' Pcs';
+                    if ($b > 0) return $b . ' ' . $uom;
+                    return $l . ' Pcs';
                 })->implode(',');
-                
-                $qty_decimals = $sale->items->pluck('qty')->implode(',');
-                $total_pieces_arr = $sale->items->pluck('total_pieces')->implode(',');
-                $prices = $sale->items->pluck('price')->implode(','); // Unit Price
-                $totals = $sale->items->pluck('total')->implode(','); // Line Total
-                $isExchange = \Illuminate\Support\Str::startsWith($sale->reference ?? '', 'Exchange for');
-                $netAmount = (float)$sale->total_net;
 
-                if ($isExchange) {
-                    $collected = (float)$sale->cash - (float)$sale->change;
-                    if ($collected > 0) {
-                        $netAmount = $collected;
-                    } elseif ($collected <= 0) {
-                        $refundPayment = \App\Models\CustomerPayment::where('note', 'Refund Paid for POS Exchange #'.$sale->invoice_no)->first();
-                        if ($refundPayment) {
-                            $netAmount = -(float)$refundPayment->amount;
-                        } else {
-                            $saleExchange = \App\Models\SaleExchange::where('replacement_sale_id', $sale->id)->first();
-                            $netAmount = $saleExchange ? (float)$saleExchange->difference_amount : 0;
-                        }
-                    }
-                }
-
-                return [
-                    'id' => $sale->id,
-                    'reference' => $sale->reference ?? '-',
-                    'product' => $productNames,      // Names
-                    'product_code' => $productCodes, // Codes
-                    'brand' => '-',                  // Could extract from items if needed
-                    'unit' => '-',                   // Could extract
-                    'per_price' => $prices,
-                    'per_discount' => 0,             
-                    'qty' => $qtys,
-                    'qty_decimal' => $qty_decimals,
-                    'total_pieces' => $total_pieces_arr,
-                    'per_total' => $totals,
-                    'total_net' => $netAmount,
-                    'created_at' => $sale->created_at->format('Y-m-d h:i:s A'),
-                    'customer_name' => $sale->customer_relation ? $sale->customer_relation->customer_name : 'Walk-in',
-                    'cashier' => optional($sale->user)->name ?? 'System',
-                    'returns' => $sale->returns->map(function($ret) {
-                         // Robust return display handling both legacy strings and new relation items
-                         $retItems = $ret->items;
-                         if ($retItems && $retItems->count() > 0) {
-                             $pNames = $retItems->map(function($i) {
-                                 if ($i->is_manual) {
-                                     return $i->product_name . ' (Manual)';
-                                 }
-                                 if (!$i->product) return 'Unknown';
-                                 
-                                 $vStr = '';
-                                 if (!empty($i->color)) {
-                                     $itemVariant = [];
-                                     $b64Decoded = base64_decode($i->color, true);
-                                     if ($b64Decoded !== false) {
-                                         $json = json_decode($b64Decoded, true);
-                                         if (is_array($json)) {
-                                             $itemVariant = $json;
-                                         }
-                                     }
-                                     if (empty($itemVariant)) {
-                                         $json = json_decode($i->color, true);
-                                         if (is_array($json)) {
-                                             $itemVariant = $json;
-                                         }
-                                     }
-
-                                     if (!empty($itemVariant)) {
-                                         $sizeVal = $itemVariant['size'] ?? ($itemVariant['size_val'] ?? '');
-                                         $colorVal = $itemVariant['color'] ?? ($itemVariant['color_val'] ?? '');
-                                         $vParts = array_filter([$sizeVal, $colorVal]);
-                                         if (count($vParts) > 0) {
-                                             $vStr = ' (' . implode(' | ', $vParts) . ')';
-                                         }
-                                     }
-                                 }
-                                 return $i->product->item_name . $vStr;
-                             })->implode(', ');
-                             
-                             $pQtys = $retItems->pluck('qty')->implode(', ');
-                             $pTotal = $retItems->sum('line_total');
-                         } else {
-                             $pNames = $ret->product ?? '-';
-                             $pQtys = $ret->qty ?? 0;
-                             $pTotal = $ret->net_amount ?? 0;
-                         }
-
-                         return [
-                            'product' => $pNames,
-                            'qty' => $pQtys,
-                            'per_total' => $pTotal
-                         ];
-                    })
-                ];
-            });
-
-            // Calculate Expenses for date range
-            $expenseQueryV1 = DB::table('expense_vouchers');
-            $expenseQueryV2 = DB::table('voucher_masters')->where('voucher_type', 'expense');
-
-            if ($start && $end) {
-                $startDt = \Carbon\Carbon::parse($start)->format('Y-m-d H:i:s');
-                $endDt   = \Carbon\Carbon::parse($end)->format('Y-m-d H:i:s');
-                $expenseQueryV1->whereBetween('entry_date', [$startDt, $endDt]);
-                $expenseQueryV2->whereBetween('date', [$startDt, $endDt]);
-            }
-
-            $totalExpenses = (float) $expenseQueryV1->sum('total_amount') + (float) $expenseQueryV2->sum('total_amount');
-
-            // Calculate Total COGS for fetched sales
-            $totalCogs = 0;
-            foreach ($sales as $sale) {
+                // Add outgoing COGS for this sale
                 foreach ($sale->items as $item) {
                     $purchPrice = 0;
                     if (isset($item->purchase_price) && (float)$item->purchase_price > 0) {
@@ -1437,13 +1372,181 @@ class ReportingController extends Controller
                     }
                     $totalCogs += ((float) $item->total_pieces) * $purchPrice;
                 }
+
+                $qty_decimals = $sale->items->pluck('qty')->implode(',');
+                $total_pieces_arr = $sale->items->pluck('total_pieces')->implode(',');
+                $prices = $sale->items->pluck('price')->implode(',');
+                $totals = $sale->items->pluck('total')->implode(',');
+
+                $saleExchange = $exchangesByRepSaleId->get($sale->id);
+                $isExchange = ($saleExchange !== null) || \Illuminate\Support\Str::startsWith($sale->reference ?? '', ['Exchange for', 'Direct Exchange']);
+
+                if ($isExchange) {
+                    $diffAmt = $saleExchange ? (float)$saleExchange->difference_amount : ((float)$sale->cash - (float)$sale->change);
+                    $exReturnList = [];
+                    $exReturnedVal = 0;
+                    if ($saleExchange && $saleExchange->saleReturn) {
+                        $exRetObj = $formatReturnObj($saleExchange->saleReturn);
+                        $exReturnList[] = $exRetObj;
+                        $exReturnedVal = (float)$exRetObj['per_total'];
+                    }
+                    $exLabel = $saleExchange ? $saleExchange->exchange_no : ($sale->invoice_no ?: ('EX-' . $sale->id));
+                    $origRef = ($saleExchange && $saleExchange->originalSale)
+                        ? ('Exch Inv #' . $saleExchange->originalSale->invoice_no)
+                        : ($sale->reference ?? 'Direct Exchange');
+
+                    return [
+                        'id'               => $sale->id,
+                        'row_type'         => 'exchange',
+                        'invoice_no'       => $exLabel . ' (' . ($sale->invoice_no ?: 'INVSLE-' . $sale->id) . ')',
+                        'reference'        => $origRef,
+                        'product'          => $productNames,
+                        'product_code'     => $productCodes,
+                        'brand'            => '-',
+                        'unit'             => '-',
+                        'per_price'        => $prices,
+                        'per_discount'     => 0,
+                        'qty'              => $qtys,
+                        'qty_decimal'      => $qty_decimals,
+                        'total_pieces'     => $total_pieces_arr,
+                        'per_total'        => $totals,
+                        'gross_amount'     => max(0, $diffAmt),
+                        'return_deduction' => $diffAmt < 0 ? abs($diffAmt) : 0,
+                        'total_net'        => $diffAmt,
+                        'raw_ts'           => $sale->created_at ? $sale->created_at->timestamp : 0,
+                        'created_at'       => $sale->created_at ? $sale->created_at->format('Y-m-d h:i:s A') : '',
+                        'customer_name'    => $sale->customer_relation ? $sale->customer_relation->customer_name : ($sale->walkin_name ?: 'Walk-in'),
+                        'cashier'          => optional($sale->user)->name ?? 'System',
+                        'exchange_return_total' => $exReturnedVal,
+                        'returns'          => $exReturnList,
+                    ];
+                }
+
+                // Regular Sale row (filter out return_type = 'exchange' so exchanges aren't double-counted on orig invoice)
+                $regularReturns = $sale->returns->filter(fn($r) => $r->return_type !== 'exchange');
+                $formattedReturns = $regularReturns->map($formatReturnObj)->values()->all();
+                $linkedRetTotal = (float)$regularReturns->sum('net_amount');
+                $saleGross = (float)$sale->total_net;
+                $saleNetAfterRet = $saleGross - $linkedRetTotal;
+
+                return [
+                    'id'               => $sale->id,
+                    'row_type'         => 'sale',
+                    'invoice_no'       => $sale->invoice_no ?: ('INVSLE-' . $sale->id),
+                    'reference'        => $sale->reference ?? '-',
+                    'product'          => $productNames,
+                    'product_code'     => $productCodes,
+                    'brand'            => '-',
+                    'unit'             => '-',
+                    'per_price'        => $prices,
+                    'per_discount'     => 0,
+                    'qty'              => $qtys,
+                    'qty_decimal'      => $qty_decimals,
+                    'total_pieces'     => $total_pieces_arr,
+                    'per_total'        => $totals,
+                    'gross_amount'     => $saleGross,
+                    'return_deduction' => $linkedRetTotal,
+                    'total_net'        => $saleNetAfterRet,
+                    'raw_ts'           => $sale->created_at ? $sale->created_at->timestamp : 0,
+                    'created_at'       => $sale->created_at ? $sale->created_at->format('Y-m-d h:i:s A') : '',
+                    'customer_name'    => $sale->customer_relation ? $sale->customer_relation->customer_name : ($sale->walkin_name ?: 'Walk-in'),
+                    'cashier'          => optional($sale->user)->name ?? 'System',
+                    'returns'          => $formattedReturns,
+                ];
+            });
+
+            // Unified Chronological Ledger (Option A): Include Direct Returns (sale_id IS NULL & not exchange)
+            $directReturnsQuery = \App\Models\SaleReturn::with(['customer', 'items.product'])
+                ->whereNull('sale_id')
+                ->where(function ($q) {
+                    $q->where('return_type', '!=', 'exchange')->orWhereNull('return_type');
+                });
+            if ($startDt && $endDt) {
+                $directReturnsQuery->whereBetween('created_at', [$startDt, $endDt]);
+            }
+            $directReturns = $directReturnsQuery->orderBy('created_at', 'asc')->get();
+
+            $directReturnRows = $directReturns->map(function ($ret) use ($formatVariantLabel, $formatReturnObj) {
+                $retItems = $ret->items;
+                $productNames = $retItems->map(function ($i) use ($formatVariantLabel) {
+                    if ($i->product) return $i->product->item_name . $formatVariantLabel($i->color);
+                    return $i->product_name ?? 'Returned Item';
+                })->implode(',');
+                $productCodes = $retItems->map(fn($i) => $i->product ? $i->product->item_code : '-')->implode(',');
+                $qtys = $retItems->map(fn($i) => '-' . (int)$i->qty . ' Pcs')->implode(',');
+                $qtyDecimals = $retItems->map(fn($i) => '-' . (float)$i->qty)->implode(',');
+                $prices = $retItems->map(fn($i) => (float)$i->price)->implode(',');
+                $totals = $retItems->map(fn($i) => '-' . (float)$i->line_total)->implode(',');
+                $netRet = (float)$ret->net_amount;
+
+                return [
+                    'id'               => 'RET-' . $ret->id,
+                    'row_type'         => 'direct_return',
+                    'invoice_no'       => $ret->return_invoice,
+                    'reference'        => 'Direct Return (' . strtoupper($ret->refund_type ?: 'cash') . ')',
+                    'product'          => $productNames ?: 'Direct Return',
+                    'product_code'     => $productCodes ?: '-',
+                    'brand'            => '-',
+                    'unit'             => '-',
+                    'per_price'        => $prices ?: '0',
+                    'per_discount'     => 0,
+                    'qty'              => $qtys ?: '-1 Pcs',
+                    'qty_decimal'      => $qtyDecimals ?: '-1',
+                    'total_pieces'     => $qtyDecimals ?: '-1',
+                    'per_total'        => $totals ?: ('-' . $netRet),
+                    'gross_amount'     => 0,
+                    'return_deduction' => $netRet,
+                    'total_net'        => -$netRet,
+                    'raw_ts'           => $ret->created_at ? $ret->created_at->timestamp : 0,
+                    'created_at'       => $ret->created_at ? $ret->created_at->format('Y-m-d h:i:s A') : '',
+                    'customer_name'    => $ret->customer ? $ret->customer->customer_name : 'Walk-in',
+                    'cashier'          => ucfirst($ret->refund_type ?: 'Cash'),
+                    'returns'          => [$formatReturnObj($ret)],
+                ];
+            });
+
+            $combinedRows = $transformed->concat($directReturnRows)->sortBy('raw_ts')->values();
+
+            // Deduct COGS of ALL returned items (Invoice Returns + Direct Returns + Exchange Returned Items) in range
+            $returnedCogsQuery = \App\Models\SaleReturnItem::with('product')
+                ->whereHas('saleReturn', function ($q) use ($startDt, $endDt) {
+                    if ($startDt && $endDt) {
+                        $q->whereBetween('created_at', [$startDt, $endDt]);
+                    }
+                });
+            foreach ($returnedCogsQuery->get() as $rItem) {
+                $rPurch = 0;
+                if (isset($rItem->purchase_price) && (float)$rItem->purchase_price > 0) {
+                    $rPurch = (float)$rItem->purchase_price;
+                } elseif ($rItem->product) {
+                    $rPurch = (float)($rItem->product->purchase_price_per_piece ?? 0);
+                }
+                $totalCogs -= ((float)$rItem->qty) * $rPurch;
             }
 
+            // Calculate Expenses for date range
+            $expenseQueryV1 = DB::table('expense_vouchers');
+            $expenseQueryV2 = DB::table('voucher_masters')->where('voucher_type', 'expense');
+
+            if ($startDt && $endDt) {
+                $expenseQueryV1->whereBetween('entry_date', [$startDt, $endDt]);
+                $expenseQueryV2->whereBetween('date', [$startDt, $endDt]);
+            }
+
+            $totalExpenses = (float) $expenseQueryV1->sum('total_amount') + (float) $expenseQueryV2->sum('total_amount');
+
+            $sumGross = (float)$combinedRows->sum('gross_amount');
+            $sumReturns = (float)$combinedRows->sum('return_deduction');
+            $sumNet = (float)$combinedRows->sum('total_net');
+
             return response()->json([
-                'sales' => $transformed,
+                'sales' => $combinedRows,
                 'summary' => [
-                    'expenses' => $totalExpenses,
-                    'cogs'     => $totalCogs,
+                    'expenses'      => $totalExpenses,
+                    'cogs'          => round($totalCogs, 2),
+                    'gross_sale'    => round($sumGross, 2),
+                    'total_returns' => round($sumReturns, 2),
+                    'net_sale'      => round($sumNet, 2),
                 ]
             ]);
         }
@@ -2391,9 +2494,14 @@ class ReportingController extends Controller
         $startOfMonth = date('Y-m-01');
         $endOfMonth = date('Y-m-t');
 
-        // Sales
-        $salesToday = DB::table('sales')->whereDate('created_at', $today)->sum('total_net');
-        $salesMonth = DB::table('sales')->whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('total_net');
+        // Sales (Net of Direct Returns, Invoice Returns & Exchanges)
+        $grossSalesToday = (float) DB::table('sales')->whereDate('created_at', $today)->sum('total_net');
+        $returnsToday = (float) DB::table('sale_returns')->whereDate('created_at', $today)->sum('net_amount');
+        $salesToday = $grossSalesToday - $returnsToday;
+
+        $grossSalesMonth = (float) DB::table('sales')->whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('total_net');
+        $returnsMonth = (float) DB::table('sale_returns')->whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('net_amount');
+        $salesMonth = $grossSalesMonth - $returnsMonth;
 
         // Purchases
         $purchasesToday = DB::table('purchases')->whereDate('purchase_date', $today)->sum('net_amount');
@@ -2451,11 +2559,21 @@ class ReportingController extends Controller
                 ')
                 ->first();
 
-            $revenue = (float) ($saleStats->revenue ?? 0);
-            $cogs = (float) ($saleStats->cogs ?? 0);
+            $retStats = DB::table('sale_return_items as sri')
+                ->join('sale_returns as sr', 'sr.id', '=', 'sri.sale_return_id')
+                ->leftJoin('products', 'products.id', '=', 'sri.product_id')
+                ->where('sr.customer_id', $c->id)
+                ->selectRaw('
+                    SUM(sri.line_total) as ret_rev,
+                    SUM(sri.qty * COALESCE(sri.purchase_price, products.purchase_price_per_piece, 0)) as ret_cogs
+                ')
+                ->first();
+
+            $revenue = (float) ($saleStats->revenue ?? 0) - (float) ($retStats->ret_rev ?? 0);
+            $cogs = (float) ($saleStats->cogs ?? 0) - (float) ($retStats->ret_cogs ?? 0);
             $profit = $revenue - $cogs;
 
-            if ($revenue > 0) {
+            if ($revenue != 0 || ($saleStats->revenue ?? 0) > 0) {
                 $customerProfits[] = [
                     'id' => $c->id,
                     'name' => $c->customer_name,

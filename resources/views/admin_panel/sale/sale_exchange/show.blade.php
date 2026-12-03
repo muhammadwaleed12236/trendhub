@@ -7,66 +7,66 @@
 
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <div>
-                        <h4 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                            <i class="fas fa-exchange-alt text-info"></i> Suit Exchange Details
+                        <h4 class="font-weight-bold mb-1 text-dark">
+                            <i class="fas fa-exchange-alt text-info mr-2"></i>Product Exchange Details
                         </h4>
                         <p class="text-muted mb-0 small">Exchange No: <strong>{{ $exchange->exchange_no }}</strong></p>
                     </div>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('sale.exchange.print', $exchange->id) }}" class="btn btn-dark d-inline-flex align-items-center gap-1" target="_blank" style="border-radius: 8px;">
-                            <i class="fas fa-print"></i> Print Voucher
+                    <div>
+                        <a href="{{ route('sale.exchange.print', $exchange->id) }}" class="btn btn-dark mr-2" target="_blank" style="border-radius: 8px;">
+                            <i class="fas fa-print mr-1"></i> Print Voucher
                         </a>
                         @can('sales.create')
-                            <a href="{{ route('sale.exchange.create') }}" class="btn btn-info text-white fw-bold d-inline-flex align-items-center gap-1" style="border-radius: 8px;">
-                                <i class="fas fa-plus"></i> New Exchange
+                            <a href="{{ route('sale.exchange.create') }}" class="btn btn-info text-white font-weight-bold mr-2" style="border-radius: 8px;">
+                                <i class="fas fa-plus mr-1"></i> New Exchange
                             </a>
                         @endcan
-                        <a href="{{ route('sale.exchange.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" style="border-radius: 8px;">
-                            <i class="fas fa-arrow-left"></i> Back to List
+                        <a href="{{ route('sale.exchange.index') }}" class="btn btn-outline-secondary" style="border-radius: 8px;">
+                            <i class="fas fa-arrow-left mr-1"></i> Back to List
                         </a>
                     </div>
                 </div>
 
-                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
                     <div class="card-body p-4">
-                        <div class="row mb-4 g-4">
-                            <div class="col-md-6">
-                                <div class="p-3 bg-light rounded-3 border h-100">
-                                    <h6 class="text-muted text-uppercase small mb-3 fw-bold">Exchange Information</h6>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <div class="p-3 bg-light rounded border h-100">
+                                    <h6 class="text-muted text-uppercase small mb-3 font-weight-bold">Exchange Information</h6>
                                     <table class="table table-sm table-borderless mb-0">
                                         <tr>
-                                            <td class="fw-bold text-muted" style="width: 150px;">Exchange No:</td>
-                                            <td><span class="badge bg-info text-white fs-6">{{ $exchange->exchange_no }}</span></td>
+                                            <td class="font-weight-bold text-muted" style="width: 160px;">Exchange No:</td>
+                                            <td><span class="badge badge-info px-2 py-1">{{ $exchange->exchange_no }}</span></td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Exchange Date:</td>
+                                            <td class="font-weight-bold text-muted">Exchange Date:</td>
                                             <td>{{ \Carbon\Carbon::parse($exchange->exchange_date)->format('d/m/Y') }}</td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Customer:</td>
+                                            <td class="font-weight-bold text-muted">Customer:</td>
                                             <td><strong>{{ $exchange->customer->customer_name ?? 'Walk-in Customer' }}</strong></td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Warehouse:</td>
+                                            <td class="font-weight-bold text-muted">Warehouse:</td>
                                             <td>{{ $exchange->warehouse->warehouse_name ?? 'Default' }}</td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Original Invoice:</td>
+                                            <td class="font-weight-bold text-muted">Mode / Original Inv:</td>
                                             <td>
                                                 @if ($exchange->originalSale)
-                                                    <a href="{{ route('sales.invoice', $exchange->originalSale->id) }}" target="_blank" class="fw-bold text-primary">
+                                                    <a href="{{ route('sales.invoice', $exchange->originalSale->id) }}" target="_blank" class="font-weight-bold text-primary">
                                                         #{{ $exchange->originalSale->invoice_no }}
                                                     </a>
                                                 @else
-                                                    -
+                                                    <span class="badge badge-info">Direct Exchange (No Invoice)</span>
                                                 @endif
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Replacement Invoice:</td>
+                                            <td class="font-weight-bold text-muted">Replacement Invoice:</td>
                                             <td>
                                                 @if ($exchange->replacementSale)
-                                                    <a href="{{ route('sales.invoice', $exchange->replacementSale->id) }}" target="_blank" class="fw-bold text-success">
+                                                    <a href="{{ route('sales.invoice', $exchange->replacementSale->id) }}" target="_blank" class="font-weight-bold text-success">
                                                         #{{ $exchange->replacementSale->invoice_no }}
                                                     </a>
                                                 @else
@@ -79,20 +79,20 @@
                             </div>
 
                             <div class="col-md-6">
-                                <div class="p-3 bg-light rounded-3 border h-100">
-                                    <h6 class="text-muted text-uppercase small mb-3 fw-bold">Price Difference &amp; Settlement</h6>
+                                <div class="p-3 bg-light rounded border h-100">
+                                    <h6 class="text-muted text-uppercase small mb-3 font-weight-bold">Price Difference &amp; Settlement</h6>
                                     <table class="table table-sm table-borderless mb-0">
                                         <tr>
-                                            <td class="fw-bold text-muted">Returned Suit(s) Value:</td>
-                                            <td class="text-end fw-bold text-warning">Rs. {{ number_format($exchange->return_total, 2) }}</td>
+                                            <td class="font-weight-bold text-muted">Returned Value:</td>
+                                            <td class="text-right font-weight-bold text-warning">Rs. {{ number_format($exchange->return_total, 2) }}</td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Replacement Suit(s) Value:</td>
-                                            <td class="text-end fw-bold text-success">Rs. {{ number_format($exchange->replacement_total, 2) }}</td>
+                                            <td class="font-weight-bold text-muted">Replacement Value:</td>
+                                            <td class="text-right font-weight-bold text-success">Rs. {{ number_format($exchange->replacement_total, 2) }}</td>
                                         </tr>
                                         <tr class="border-top">
-                                            <td class="fw-bold fs-6">Net Difference:</td>
-                                            <td class="text-end fw-bold fs-6">
+                                            <td class="font-weight-bold">Net Difference:</td>
+                                            <td class="text-right font-weight-bold">
                                                 @if ($exchange->difference_amount > 0)
                                                     <span class="text-danger">+ Rs. {{ number_format($exchange->difference_amount, 2) }} (Payable)</span>
                                                 @elseif ($exchange->difference_amount < 0)
@@ -103,25 +103,25 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-bold text-muted">Settlement Method:</td>
-                                            <td class="text-end fw-bold">{{ strtoupper(str_replace('_', ' ', $exchange->settlement_type)) }}</td>
+                                            <td class="font-weight-bold text-muted">Settlement Method:</td>
+                                            <td class="text-right font-weight-bold">{{ strtoupper(str_replace('_', ' ', $exchange->settlement_type)) }}</td>
                                         </tr>
                                         @if ($exchange->paid_amount > 0)
                                             <tr>
-                                                <td class="fw-bold text-muted">Extra Paid Received:</td>
-                                                <td class="text-end text-success fw-bold">Rs. {{ number_format($exchange->paid_amount, 2) }}</td>
+                                                <td class="font-weight-bold text-muted">Extra Paid Received:</td>
+                                                <td class="text-right text-success font-weight-bold">Rs. {{ number_format($exchange->paid_amount, 2) }}</td>
                                             </tr>
                                         @endif
                                         @if ($exchange->refund_amount > 0)
                                             <tr>
-                                                <td class="fw-bold text-muted">Refund Paid To Customer:</td>
-                                                <td class="text-end text-danger fw-bold">Rs. {{ number_format($exchange->refund_amount, 2) }}</td>
+                                                <td class="font-weight-bold text-muted">Refund Paid To Customer:</td>
+                                                <td class="text-right text-danger font-weight-bold">Rs. {{ number_format($exchange->refund_amount, 2) }}</td>
                                             </tr>
                                         @endif
                                         @if ($exchange->credit_amount > 0)
                                             <tr>
-                                                <td class="fw-bold text-muted">{{ $exchange->difference_amount > 0 ? 'Balance Due on Ledger:' : 'Credited To Customer Ledger:' }}</td>
-                                                <td class="text-end text-primary fw-bold">Rs. {{ number_format($exchange->credit_amount, 2) }}</td>
+                                                <td class="font-weight-bold text-muted">{{ $exchange->difference_amount > 0 ? 'Balance Due on Ledger:' : 'Credited To Customer Ledger:' }}</td>
+                                                <td class="text-right text-primary font-weight-bold">Rs. {{ number_format($exchange->credit_amount, 2) }}</td>
                                             </tr>
                                         @endif
                                     </table>
