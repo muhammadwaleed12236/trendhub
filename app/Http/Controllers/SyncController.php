@@ -569,6 +569,155 @@ class SyncController extends Controller
     }
 
     /**
+     * Pulls latest categories and subcategories from cloud server into local DB.
+     */
+    public function pullCategoriesFromCloud(Request $request = null)
+    {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $syncToken = $this->getSyncToken();
+
+        try {
+            $response = Http::timeout(30)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'X-Sync-Token' => $syncToken,
+                    'Accept' => 'application/json'
+                ])
+                ->post($cloudSyncUrl . '/api/pull-categories');
+
+            if (!$response->successful()) {
+                if ($response->status() === 404) {
+                    return response()->json([
+                        'status' => 'warning',
+                        'message' => 'Cloud server does not have /api/pull-categories deployed yet.',
+                        'categories_created' => 0,
+                        'subcategories_created' => 0,
+                        'category_map' => [],
+                        'subcategory_map' => [],
+                    ]);
+                }
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Failed to pull categories from cloud. Status: ' . $response->status()
+                ], $response->status());
+            }
+
+            $data = $response->json();
+            $cloudCategories = $data['categories'] ?? [];
+            $cloudSubcategories = $data['subcategories'] ?? [];
+
+            $catCreated = 0;
+            $catUpdated = 0;
+            $subCreated = 0;
+            $subUpdated = 0;
+            $categoryMap = [];
+            $subcategoryMap = [];
+
+            DB::beginTransaction();
+
+            // 1. Sync Categories (match case-insensitively by name)
+            foreach ($cloudCategories as $cItem) {
+                $catName = trim((string) ($cItem['name'] ?? ''));
+                if ($catName === '') {
+                    continue;
+                }
+
+                $localCat = \App\Models\Category::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($catName)])->first();
+                $catFields = [
+                    'name' => $catName,
+                    'show_on_website' => (int) ($cItem['show_on_website'] ?? 0),
+                    'web_image' => $cItem['web_image'] ?? null,
+                ];
+
+                if ($localCat) {
+                    $localCat->fill($catFields);
+                    if ($localCat->isDirty()) {
+                        $localCat->save();
+                        $catUpdated++;
+                    }
+                } else {
+                    $localCat = \App\Models\Category::create($catFields);
+                    $catCreated++;
+                }
+
+                if (!empty($cItem['id'])) {
+                    $categoryMap[(string) $cItem['id']] = $localCat->id;
+                }
+            }
+
+            // 2. Sync Subcategories (resolve parent local category_id via map or name)
+            foreach ($cloudSubcategories as $sItem) {
+                $subName = trim((string) ($sItem['name'] ?? ''));
+                if ($subName === '') {
+                    continue;
+                }
+
+                $localCatId = null;
+                $cloudCatId = !empty($sItem['category_id']) ? (string) $sItem['category_id'] : null;
+                if ($cloudCatId && isset($categoryMap[$cloudCatId])) {
+                    $localCatId = $categoryMap[$cloudCatId];
+                } elseif (!empty($sItem['category_name'])) {
+                    $parentName = trim((string) $sItem['category_name']);
+                    $parentCat = \App\Models\Category::firstOrCreate(
+                        ['name' => $parentName],
+                        ['show_on_website' => 0]
+                    );
+                    $localCatId = $parentCat->id;
+                }
+
+                if (!$localCatId) {
+                    continue;
+                }
+
+                $localSub = \App\Models\Subcategory::where('category_id', $localCatId)
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($subName)])
+                    ->first();
+
+                if ($localSub) {
+                    if ($localSub->name !== $subName) {
+                        $localSub->name = $subName;
+                        $localSub->save();
+                        $subUpdated++;
+                    }
+                } else {
+                    $localSub = \App\Models\Subcategory::create([
+                        'name' => $subName,
+                        'category_id' => $localCatId,
+                    ]);
+                    $subCreated++;
+                }
+
+                if (!empty($sItem['id'])) {
+                    $subcategoryMap[(string) $sItem['id']] = $localSub->id;
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => "Categories synced! Categories: +{$catCreated}/~{$catUpdated}, Subcategories: +{$subCreated}/~{$subUpdated}.",
+                'categories_created' => $catCreated,
+                'categories_updated' => $catUpdated,
+                'subcategories_created' => $subCreated,
+                'subcategories_updated' => $subUpdated,
+                'category_map' => $categoryMap,
+                'subcategory_map' => $subcategoryMap,
+            ]);
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull categories: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Pulls latest products, prices and stock from cloud to keep local POS updated.
      */
     public function pullProductsFromCloud(Request $request = null)
@@ -578,6 +727,22 @@ class SyncController extends Controller
         }
 
         $cloudSyncUrl = $this->getCloudSyncUrl();
+
+        // 0. Pull latest categories & subcategories first so products link to exact local IDs
+        $catMap = [];
+        $subCatMap = [];
+        $catAdded = 0;
+        $subAdded = 0;
+        try {
+            $pullCatRes = $this->pullCategoriesFromCloud($request);
+            $pullCatData = $pullCatRes->getData(true);
+            $catMap = $pullCatData['category_map'] ?? [];
+            $subCatMap = $pullCatData['subcategory_map'] ?? [];
+            $catAdded = (int) ($pullCatData['categories_created'] ?? 0);
+            $subAdded = (int) ($pullCatData['subcategories_created'] ?? 0);
+        } catch (\Throwable $t) {
+            \Illuminate\Support\Facades\Log::warning('pullProducts: categories pull skipped: ' . $t->getMessage());
+        }
 
         // 1. Pull latest sales from cloud first so local stock deductions stay completely in sync
         $pulledSalesCount = 0;
@@ -640,8 +805,28 @@ class SyncController extends Controller
                     $localProduct = Product::where('item_name', $pItem['item_name'])->first();
                 }
 
+                $localCatId = null;
+                if (!empty($pItem['category_id']) && isset($catMap[(string) $pItem['category_id']])) {
+                    $localCatId = $catMap[(string) $pItem['category_id']];
+                } elseif (!empty($pItem['category_relation']['name'])) {
+                    $cName = trim((string) $pItem['category_relation']['name']);
+                    $localCat = \App\Models\Category::firstOrCreate(['name' => $cName], ['show_on_website' => 0]);
+                    $localCatId = $localCat->id;
+                }
+
+                $localSubCatId = null;
+                if (!empty($pItem['sub_category_id']) && isset($subCatMap[(string) $pItem['sub_category_id']])) {
+                    $localSubCatId = $subCatMap[(string) $pItem['sub_category_id']];
+                } elseif (!empty($pItem['sub_category_relation']['name']) && $localCatId) {
+                    $sName = trim((string) $pItem['sub_category_relation']['name']);
+                    $localSub = \App\Models\Subcategory::firstOrCreate(['name' => $sName, 'category_id' => $localCatId]);
+                    $localSubCatId = $localSub->id;
+                }
+
                 $fields = [
                     'item_name' => $pItem['item_name'] ?? ($localProduct ? $localProduct->item_name : 'Unknown Product'),
+                    'category_id' => $localCatId ? (string) $localCatId : ($localProduct ? $localProduct->category_id : null),
+                    'sub_category_id' => $localSubCatId ? (string) $localSubCatId : ($localProduct ? $localProduct->sub_category_id : null),
                     'sale_price_per_piece' => $pItem['sale_price_per_piece'] ?? ($pItem['price'] ?? 0),
                     'sale_price_per_box' => $pItem['sale_price_per_box'] ?? 0,
                     'wholesale_price' => $pItem['wholesale_price'] ?? 0,
@@ -699,6 +884,8 @@ class SyncController extends Controller
             DB::commit();
 
             $msgParts = [];
+            if ($catAdded > 0) $msgParts[] = "{$catAdded} categories synced";
+            if ($subAdded > 0) $msgParts[] = "{$subAdded} subcategories synced";
             if ($pulledSalesCount > 0) $msgParts[] = "{$pulledSalesCount} cloud sales pulled & stock deducted";
             if ($updated > 0) $msgParts[] = "{$updated} products updated";
             if ($created > 0) $msgParts[] = "{$created} new products created";
@@ -966,6 +1153,36 @@ class SyncController extends Controller
             'status' => 'success',
             'count' => count($purchases),
             'purchases' => $purchases
+        ]);
+    }
+
+    /**
+     * Runs on the cloud server to export all categories and subcategories down to local.
+     */
+    public function exportCategories(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $categories = \App\Models\Category::orderBy('id', 'asc')->get(['id', 'name', 'show_on_website', 'web_image'])->toArray();
+        $subcategories = \App\Models\Subcategory::with('category:id,name')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($sub) {
+                return [
+                    'id' => $sub->id,
+                    'name' => $sub->name,
+                    'category_id' => $sub->category_id,
+                    'category_name' => $sub->category ? $sub->category->name : null,
+                ];
+            })->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'categories' => $categories,
+            'subcategories' => $subcategories,
         ]);
     }
 }
