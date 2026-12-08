@@ -12,7 +12,7 @@ class ProductApiController extends Controller
     public function index(Request $request)
     {
         // Start querying products
-        $query = Product::with(['category_relation', 'webImages'])
+        $query = Product::with(['category_relation', 'sub_category_relation', 'brand', 'unit', 'webImages'])
             ->withSum('warehouseStocks as total_stock', 'total_pieces')
             ->whereNull('deleted_at');
 

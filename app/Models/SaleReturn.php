@@ -12,6 +12,8 @@ class SaleReturn extends Model
     protected $table = 'sale_returns';
 
     protected $fillable = [
+        'uuid',
+        'is_synced',
         'sale_id',
         'return_type',
         'return_invoice',
@@ -59,5 +61,18 @@ class SaleReturn extends Model
     public function items()
     {
         return $this->hasMany(SaleReturnItem::class);
+    }
+
+    protected static function boot()
+    {
+        parent::boot();
+        static::creating(function ($model) {
+            if (empty($model->uuid)) {
+                $model->uuid = (string) \Illuminate\Support\Str::uuid();
+            }
+            if (!isset($model->is_synced)) {
+                $model->is_synced = 0;
+            }
+        });
     }
 }

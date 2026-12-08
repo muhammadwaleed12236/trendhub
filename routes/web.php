@@ -86,7 +86,11 @@ Route::get('/home', [HomeController::class, 'index'])->middleware('auth')->name(
 Route::post('/admin/sync-to-cloud', [SyncController::class, 'syncToCloud'])->middleware('auth')->name('admin.sync_to_cloud');
 Route::get('/admin/sync-status', [SyncController::class, 'syncStatus'])->middleware('auth')->name('admin.sync_status');
 Route::post('/admin/sync-pull-products', [SyncController::class, 'pullProductsFromCloud'])->middleware('auth')->name('admin.sync_pull_products');
+Route::post('/admin/sync-pull-categories', [SyncController::class, 'pullCategoriesFromCloud'])->middleware('auth')->name('admin.sync_pull_categories');
+Route::post('/admin/sync-pull-masters', [SyncController::class, 'pullMastersFromCloud'])->middleware('auth')->name('admin.sync_pull_masters');
 Route::post('/admin/sync-pull-sales', [SyncController::class, 'pullSalesFromCloud'])->middleware('auth')->name('admin.sync_pull_sales');
+Route::post('/admin/sync-pull-sale-returns', [SyncController::class, 'pullSaleReturnsFromCloud'])->middleware('auth')->name('admin.sync_pull_sale_returns');
+Route::post('/admin/sync-pull-sale-exchanges', [SyncController::class, 'pullSaleExchangesFromCloud'])->middleware('auth')->name('admin.sync_pull_sale_exchanges');
 Route::post('/admin/sync-two-way', [SyncController::class, 'syncTwoWay'])->middleware('auth')->name('admin.sync_two_way');
 
 // Route::get('/adminpage', [HomeController::class, 'adminpage'])->middleware(['auth','admin'])->name('adminpage');
@@ -361,6 +365,16 @@ Route::middleware('auth')->group(function () {
     Route::get('sale/return/{id}/view', [App\Http\Controllers\SaleReturnController::class, 'viewReturn'])->middleware('permission:sales.view')->name('sale.return.view');
     Route::get('sale/return/{id}', [App\Http\Controllers\SaleReturnController::class, 'showReturnForm'])->middleware('permission:sales.create')->name('sale.return.show');
     Route::post('sale/return/store', [App\Http\Controllers\SaleReturnController::class, 'processSaleReturn'])->middleware('permission:sales.create')->name('sale.return.store');
+
+    // Suit Exchange Routes
+    Route::get('sale/exchange', [App\Http\Controllers\SaleExchangeController::class, 'index'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.index');
+    Route::get('sale/exchange/create', [App\Http\Controllers\SaleExchangeController::class, 'create'])->middleware('permission:sales.create')->name('sale.exchange.create');
+    Route::get('sale/exchange/search-products', [App\Http\Controllers\SaleExchangeController::class, 'searchProducts'])->middleware('permission:sales.create')->name('sale.exchange.search_products');
+    Route::get('sale/exchange/get-invoices/{customer_id}', [App\Http\Controllers\SaleExchangeController::class, 'getCustomerInvoices'])->middleware('permission:sales.create')->name('sale.exchange.invoices_by_customer');
+    Route::get('sale/exchange/get-invoice-items/{sale_id}', [App\Http\Controllers\SaleExchangeController::class, 'getInvoiceItems'])->middleware('permission:sales.create')->name('sale.exchange.invoice_items');
+    Route::post('sale/exchange/store', [App\Http\Controllers\SaleExchangeController::class, 'store'])->middleware('permission:sales.create')->name('sale.exchange.store');
+    Route::get('sale/exchange/{id}/view', [App\Http\Controllers\SaleExchangeController::class, 'show'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.view');
+    Route::get('sale/exchange/{id}/print', [App\Http\Controllers\SaleExchangeController::class, 'printVoucher'])->middleware('permission:sales.view|sales.view_own')->name('sale.exchange.print');
 
     Route::get('/sales/{id}/invoice', [SaleController::class, 'saleinvoice'])->middleware('permission:sales.view|sales.view_own')->name('sales.invoice');
     Route::get('/sales/{id}/edit', [SaleController::class, 'saleedit'])->middleware('permission:sales.edit')->name('sales.edit');

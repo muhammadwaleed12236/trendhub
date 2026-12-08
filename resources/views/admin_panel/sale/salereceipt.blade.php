@@ -15,10 +15,10 @@
             }
             @page {
                 margin: 0 !important;
-                size: 80mm auto !important;
             }
             html, body {
-                width: 80mm !important;
+                width: 70mm !important;
+                max-width: 70mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #fff !important;
@@ -30,10 +30,20 @@
             .receipt-container {
                 box-shadow: none !important;
                 border: none !important;
-                margin: 0 auto !important;
-                padding: 4px 6px !important;
-                width: 80mm !important;
-                max-width: 80mm !important;
+                margin: 0 !important;
+                padding: 1.5mm 3mm 2mm 1mm !important;
+                width: 63mm !important;
+                max-width: 63mm !important;
+                zoom: 1.10 !important;
+                box-sizing: border-box !important;
+            }
+            .items-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+            }
+            .items-table th, .items-table td {
+                word-wrap: break-word !important;
+                overflow-wrap: break-word !important;
             }
             .policy-banner {
                 background-color: #000 !important;
@@ -62,7 +72,7 @@
 
         .receipt-container {
             width: 100%;
-            max-width: 76mm;
+            max-width: 68mm;
             margin: 0 auto;
             background: #fff;
             padding: 6px;
@@ -399,9 +409,9 @@
                         $variantUnit = strtolower($item['variant_unit'] ?? (is_array($item['color'] ?? null) ? ($item['color']['unit'] ?? '') : ''));
                         $weightGrams = (float)($item['weight_per_piece'] ?? (is_array($item['color'] ?? null) ? ($item['color']['weight_per_piece'] ?? 0) : 0));
 
-                        $qtyDisplay = $totalPieces . ' Pcs';
+                        $qtyDisplay = (string) $totalPieces;
                         if ($variantUnit === 'pcs' || $variantUnit === 'piece' || $variantUnit === 'pieces') {
-                            $qtyDisplay = $totalPieces . ' Pcs';
+                            $qtyDisplay = (string) $totalPieces;
                             if ($weightGrams > 0 && in_array($sizeMode, ['by_kg', 'by_gm', 'by_ton'])) {
                                 $qtyDisplay .= ' (' . ($weightGrams == (int)$weightGrams ? (int)$weightGrams : $weightGrams) . 'g)';
                             }
@@ -588,6 +598,7 @@
     </div>
 
     <script>
+        @if(filter_var(env('CLOUD_SYNC_ENABLED', false), FILTER_VALIDATE_BOOLEAN))
         // Silent Background Cloud Sync (Runs without blocking receipt or cashier)
         if (navigator.onLine) {
             try {
@@ -600,6 +611,7 @@
                 }).catch(() => {});
             } catch(e) {}
         }
+        @endif
 
         let countdown = 3;
         let countdownInterval = null;
@@ -640,18 +652,25 @@
             }
         }
 
+        let hasAutoPrinted = false;
+
         function triggerPrint() {
-            if (countdownInterval) clearInterval(countdownInterval);
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
             window.print();
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            // Automatically open print dialog
+        window.addEventListener('load', () => {
+            if (hasAutoPrinted) return;
+            hasAutoPrinted = true;
+            // Wait briefly after full load (images + styles) before triggering print dialog
             setTimeout(() => {
                 try {
                     window.print();
                 } catch(e){}
-            }, 400);
+            }, 250);
         });
 
         // When print dialog closes (printed or cancelled)

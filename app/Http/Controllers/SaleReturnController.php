@@ -19,6 +19,7 @@ use App\Services\BalanceService;
 use App\Services\TransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 
 class SaleReturnController extends Controller
@@ -130,7 +131,9 @@ class SaleReturnController extends Controller
             ->orWhere('title', 'like', '%Cash%')
             ->orWhere('title', 'like', '%Bank%')
             ->orWhereIn('account_code', ['CASH', 'BANK']);
-        })->where('status', 1)->orderBy('title')->get();
+        })->where(function ($q) {
+            $q->where('status', 1)->orWhere('is_active', 1);
+        })->orderBy('title')->get();
 
         // Recent sales for dropdown
         $recentSales = Sale::where('sale_status', '!=', 'cancelled')
@@ -572,7 +575,7 @@ class SaleReturnController extends Controller
             // Resolve Customer ID (fallback to sale's customer or Walk-in Customer)
             $rawCustomerId = $validated['customer_id'] ?? null;
             $isWalkin = false;
-            if ($rawCustomerId === 'walkin' || $rawCustomerId === 'walk-in' || $rawCustomerId === 'walking' || empty($rawCustomerId)) {
+            if ($rawCustomerId === 'walkin' || $rawCustomerId === 'walk-in' || $rawCustomerId === 'walking' || $rawCustomerId === 'all' || empty($rawCustomerId)) {
                 if (!$sale || empty($sale->customer_id)) {
                     $isWalkin = true;
                     $customerId = null;
@@ -586,11 +589,26 @@ class SaleReturnController extends Controller
             $customer = null;
             if (!$isWalkin && $customerId && $customerId !== 'all') {
                 $customer = Customer::find($customerId);
-                if ($customer && ($customer->customer_type === 'Walking Customer' || $customer->customer_id === 'CUST-WALK')) {
+                if (!$customer) {
+                    throw ValidationException::withMessages(['customer_id' => 'Please select a valid Customer or Walk-in Customer.']);
+                }
+                if ($customer->customer_type === 'Walking Customer' || $customer->customer_id === 'CUST-WALK') {
                     $isWalkin = true;
                     $customerId = null;
                     $customer = null;
                 }
+            }
+
+            if ($isWalkin && $validated['refund_type'] === 'ledger') {
+                throw ValidationException::withMessages([
+                    'refund_type' => 'Walk-in customers do not have a customer ledger. Please choose Cash Refund or Bank Refund.',
+                ]);
+            }
+
+            if (in_array($validated['refund_type'], ['cash', 'bank'], true) && empty($validated['refund_account_id'])) {
+                throw ValidationException::withMessages([
+                    'refund_account_id' => 'Please select a Cash or Bank account to issue the refund.',
+                ]);
             }
 
             // Create Sale Return Header
@@ -636,7 +654,7 @@ class SaleReturnController extends Controller
                 SaleReturnItem::create([
                     'sale_return_id' => $return->id,
                     'product_id' => $productId,
-                    'is_manual' => $isDirect ? 1 : 0,
+                    'is_manual' => $product ? 0 : 1,
                     'product_name' => $product ? ($product->item_name ?? $product->product_name) : null,
                     'color' => $color,
                     'warehouse_id' => $validated['warehouse_id'],
@@ -1003,8 +1021,17 @@ class SaleReturnController extends Controller
 
             return redirect()->route('sale.return.index')->with('success', $successMsg);
 
+        } catch (ValidationException $ve) {
+            DB::rollBack();
+            if ($formToken) {
+                \Illuminate\Support\Facades\Cache::forget('sr_submit_' . $formToken);
+            }
+            throw $ve;
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($formToken) {
+                \Illuminate\Support\Facades\Cache::forget('sr_submit_' . $formToken);
+            }
             return back()->withInput()->with('error', 'Error processing return: ' . $e->getMessage());
         }
     }

@@ -43,10 +43,11 @@
         }
 
         .form-label {
+            display: block;
             font-size: 12px;
             font-weight: 600;
             color: #475569;
-            margin-bottom: 4px;
+            margin-bottom: 5px;
         }
 
         .form-control,
@@ -56,7 +57,54 @@
             font-size: 13px;
             padding: 6px 10px;
             height: 38px;
+            width: 100%;
             transition: all 0.2s;
+        }
+
+        .sr-card select.form-control {
+            line-height: 1.4;
+        }
+
+        .sr-card textarea.form-control {
+            height: auto;
+        }
+
+        .sr-mode-switch {
+            display: inline-flex;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 8px;
+        }
+
+        .sr-mode-label {
+            margin: 0;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .sr-mode-label.active {
+            background: #ffffff;
+            color: #2563eb;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+
+        .sr-mode-label.active-direct {
+            background: #ffffff;
+            color: #15803d;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+
+        .select2-container {
+            width: 100% !important;
+        }
+
+        .select2-container--open {
+            z-index: 9999 !important;
         }
 
         .form-control:focus,
@@ -105,12 +153,13 @@
             background-color: #f1f5f9;
             color: #1e293b;
             font-weight: 700;
-            font-size: 12px;
+            font-size: 11.5px;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             padding: 10px 8px;
             border-bottom: 2px solid #cbd5e1;
             vertical-align: middle;
+            white-space: nowrap;
         }
 
         .sr-table tbody td {
@@ -226,19 +275,19 @@
             <div class="container-fluid py-4">
 
                 {{-- Page Header --}}
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-                    <div>
-                        <h4 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                            <i class="fas fa-undo-alt text-warning"></i> Sales Return Entry
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+                    <div class="mb-2 mb-md-0">
+                        <h4 class="font-weight-bold mb-1 text-dark">
+                            <i class="fas fa-undo-alt text-warning mr-2"></i>Sales Return Entry
                         </h4>
-                        <p class="text-muted mb-0 small">Create customer sales return with real-time stock & ledger adjustment</p>
+                        <p class="text-muted mb-0 small">Create customer sales return with real-time stock &amp; ledger adjustment</p>
                     </div>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('sale.return.index') }}" class="btn btn-outline-danger px-3 fw-medium d-inline-flex align-items-center gap-1" style="border-radius: 8px;">
-                            <i class="fas fa-history"></i> Return History
+                    <div>
+                        <a href="{{ route('sale.return.index') }}" class="btn btn-outline-danger px-3 font-weight-bold mr-2" style="border-radius: 8px;">
+                            <i class="fas fa-history mr-1"></i> Return History
                         </a>
-                        <a href="{{ route('sale.index') }}" class="btn btn-outline-secondary px-3 fw-medium d-inline-flex align-items-center gap-1" style="border-radius: 8px;">
-                            <i class="fas fa-arrow-left"></i> Back to Sales
+                        <a href="{{ route('sale.index') }}" class="btn btn-outline-secondary px-3 font-weight-bold" style="border-radius: 8px;">
+                            <i class="fas fa-arrow-left mr-1"></i> Back to Sales
                         </a>
                     </div>
                 </div>
@@ -246,24 +295,30 @@
                 {{-- Flash Alerts --}}
                 @if (session('success'))
                     <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 mb-4" role="alert">
-                        <i class="fas fa-check-circle me-2"></i> {{ session('success') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        <i class="fas fa-check-circle mr-2"></i> {{ session('success') }}
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
                     </div>
                 @endif
                 @if (session('error'))
                     <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 mb-4" role="alert">
-                        <i class="fas fa-exclamation-triangle me-2"></i> {{ session('error') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        <i class="fas fa-exclamation-triangle mr-2"></i> {{ session('error') }}
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
                     </div>
                 @endif
                 @if (isset($errors) && $errors->any())
                     <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 mb-4" role="alert">
-                        <ul class="mb-0 ps-3">
+                        <ul class="mb-0 pl-3">
                             @foreach ($errors->all() as $err)
                                 <li>{{ $err }}</li>
                             @endforeach
                         </ul>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
                     </div>
                 @endif
 
@@ -275,47 +330,46 @@
                     {{-- CARD 1: Header Information --}}
                     <div class="sr-card">
                         <div class="sr-header">
-                            <h5><i class="fas fa-file-invoice text-primary me-2"></i> Return Information & Source Invoice</h5>
-                            <span class="badge bg-primary px-3 py-2 text-uppercase fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">
+                            <h5><i class="fas fa-file-invoice text-primary mr-2"></i> Return Information &amp; Source Invoice</h5>
+                            <span class="badge badge-primary px-3 py-2 text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: 0.5px;">
                                 Return # <span id="displayReturnNo">{{ $nextReturnNumber }}</span>
                             </span>
                         </div>
                         <div class="p-4">
-                            {{-- RETURN MODE SELECTOR --}}
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-3 border-bottom">
-                                <div class="fw-bold text-secondary">
-                                    <i class="fas fa-layer-group me-1 text-primary"></i> Select Return Mode:
+                            {{-- RETURN MODE SELECTOR (BS4 Clean Toggle) --}}
+                            <div class="d-flex align-items-center justify-content-between flex-wrap mb-3 pb-3 border-bottom">
+                                <div class="font-weight-bold text-secondary mb-2 mb-md-0">
+                                    <i class="fas fa-layer-group mr-1 text-primary"></i> Select Return Mode:
                                 </div>
-                                <div class="btn-group" role="group" aria-label="Return Type Selector">
-                                    <input type="radio" class="btn-check" name="return_type" id="return_type_invoice" value="invoice" checked autocomplete="off">
-                                    <label class="btn btn-outline-primary px-3 py-2 fw-semibold" for="return_type_invoice">
-                                        <i class="fas fa-file-invoice me-1"></i> Option 1: Return Against Invoice
+                                <div class="sr-mode-switch">
+                                    <label class="sr-mode-label active" id="lblModeInvoice" for="return_type_invoice">
+                                        <input type="radio" class="d-none" name="return_type" id="return_type_invoice" value="invoice" checked>
+                                        <i class="fas fa-file-invoice mr-1"></i> Option 1: Return Against Invoice
                                     </label>
-
-                                    <input type="radio" class="btn-check" name="return_type" id="return_type_direct" value="direct" autocomplete="off">
-                                    <label class="btn btn-outline-success px-3 py-2 fw-semibold" for="return_type_direct">
-                                        <i class="fas fa-cart-arrow-down me-1"></i> Option 2: Direct Return (Without Invoice)
+                                    <label class="sr-mode-label" id="lblModeDirect" for="return_type_direct">
+                                        <input type="radio" class="d-none" name="return_type" id="return_type_direct" value="direct">
+                                        <i class="fas fa-cart-arrow-down mr-1"></i> Option 2: Direct Return (Without Invoice)
                                     </label>
                                 </div>
                             </div>
 
-                            <div class="row g-3">
+                            <div class="row">
                                 {{-- Return Number --}}
-                                <div class="col-md-2 col-sm-6">
+                                <div class="col-md-2 col-sm-6 mb-3 mb-md-0">
                                     <label class="form-label">Return No <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control" name="return_invoice" value="{{ $nextReturnNumber }}" readonly>
                                 </div>
 
                                 {{-- Return Date --}}
-                                <div class="col-md-2 col-sm-6">
+                                <div class="col-md-2 col-sm-6 mb-3 mb-md-0">
                                     <label class="form-label">Return Date <span class="text-danger">*</span></label>
                                     <input type="date" class="form-control" name="return_date" id="return_date" value="{{ date('Y-m-d') }}" required>
                                 </div>
 
                                 {{-- Warehouse --}}
-                                <div class="col-md-2 col-sm-6">
+                                <div class="col-md-2 col-sm-6 mb-3 mb-md-0">
                                     <label class="form-label">Warehouse <span class="text-danger">*</span></label>
-                                    <select class="form-select" name="warehouse_id" id="warehouse_id" data-default="{{ $defaultWarehouseId ?? 1 }}" required>
+                                    <select class="form-control" name="warehouse_id" id="warehouse_id" data-default="{{ $defaultWarehouseId ?? 1 }}" required>
                                         @foreach ($warehouses as $wh)
                                             <option value="{{ $wh->id }}" {{ (isset($defaultWarehouseId) && $wh->id == $defaultWarehouseId) ? 'selected' : '' }}>
                                                 {{ $wh->warehouse_name ?? $wh->name }}
@@ -325,11 +379,11 @@
                                 </div>
 
                                 {{-- Customer Selection --}}
-                                <div class="col-md-3 col-sm-6">
+                                <div class="col-md-3 col-sm-6 mb-3 mb-md-0">
                                     <label class="form-label">Customer Selection</label>
-                                    <select class="form-select select2-customer" name="customer_id" id="customer_id">
-                                        <option value="all">-- All Customers (Search Any) --</option>
-                                        <option value="walkin" data-balance="0">Walk-in Customer</option>
+                                    <select class="form-control select2-customer" name="customer_id" id="customer_id">
+                                        <option value="walkin" data-balance="0" selected>Walk-in Customer</option>
+                                        <option value="all">-- All Customers (Invoice Filter) --</option>
                                         @foreach ($customers as $c)
                                             <option value="{{ $c->id }}" data-balance="{{ (float)($c->previous_balance ?? 0) }}">
                                                 {{ $c->customer_name }} ({{ $c->mobile ?? 'No phone' }})
@@ -341,7 +395,7 @@
                                 {{-- Original Invoice Selection (Invoice Mode) --}}
                                 <div class="col-md-3 col-sm-12" id="invoiceSelectCol">
                                     <label class="form-label">Original Sales Invoice <span class="text-danger">*</span></label>
-                                    <select class="form-select select2-invoice" name="sale_id" id="sale_id" required>
+                                    <select class="form-control select2-invoice" name="sale_id" id="sale_id" required>
                                         <option value="">-- Select Sales Invoice --</option>
                                         @foreach ($recentSales as $s)
                                             <option value="{{ $s->id }}" {{ (isset($selectedSaleId) && $selectedSaleId == $s->id) ? 'selected' : '' }}>
@@ -354,9 +408,8 @@
                                 {{-- Direct Return Notice Badge (Direct Mode) --}}
                                 <div class="col-md-3 col-sm-12 d-none" id="directReturnBadgeCol">
                                     <label class="form-label">Return Type</label>
-                                    <div class="p-2 border rounded bg-light text-center">
-                                        <span class="badge bg-success px-2 py-1"><i class="fas fa-check-circle me-1"></i> Direct Sales Return</span>
-                                        <small class="d-block text-muted mt-1" style="font-size: 11px;">No Original Invoice Required</small>
+                                    <div class="p-2 border rounded bg-light text-center" style="height: 38px;">
+                                        <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i> Direct Return (No Invoice)</span>
                                     </div>
                                 </div>
                             </div>
@@ -395,29 +448,29 @@
                     {{-- CARD 2: Sold Products & Return Details Table --}}
                     <div class="sr-card">
                         <div class="sr-header">
-                            <h5><i class="fas fa-boxes text-info me-2"></i> <span id="card2Title">Sold Products & Return Details</span></h5>
-                            <div class="d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="btnReturnAll" disabled>
-                                    <i class="fas fa-check-double me-1"></i> Return All Available
+                            <h5><i class="fas fa-boxes text-info mr-2"></i> <span id="card2Title">Sold Products &amp; Return Details</span></h5>
+                            <div>
+                                <button type="button" class="btn btn-sm btn-outline-primary font-weight-bold mr-2" id="btnReturnAll" disabled>
+                                    <i class="fas fa-check-double mr-1"></i> Return All Available
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="btnClearReturn" disabled>
-                                    <i class="fas fa-eraser me-1"></i> Clear
+                                    <i class="fas fa-eraser mr-1"></i> Clear
                                 </button>
                             </div>
                         </div>
                         <div class="p-3">
                             {{-- Direct Mode: Product Search Bar --}}
-                            <div id="directProductSearchSection" class="p-3 bg-light border rounded-3 mb-3 d-none">
-                                <div class="row align-items-center g-2">
-                                    <div class="col-md-9 col-sm-12">
-                                        <label class="form-label fw-bold mb-1"><i class="fas fa-search me-1 text-primary"></i> Search Product to Return (by Name, Item Code or Barcode)</label>
-                                        <select class="form-select select2-product-search" id="direct_product_search" style="width: 100%;">
+                            <div id="directProductSearchSection" class="p-3 bg-light border rounded mb-3 d-none">
+                                <div class="row align-items-end">
+                                    <div class="col-md-9 col-sm-12 mb-2 mb-md-0">
+                                        <label class="form-label font-weight-bold mb-1"><i class="fas fa-search mr-1 text-primary"></i> Search Product to Return (by Name, Item Code or Barcode)</label>
+                                        <select class="form-control select2-product-search" id="direct_product_search" style="width: 100%;">
                                             <option value="">Type product name or code to search...</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-3 col-sm-12 pt-md-4">
-                                        <button type="button" class="btn btn-success w-100 fw-bold" id="btnAddDirectProduct">
-                                            <i class="fas fa-plus-circle me-1"></i> Add to Return
+                                    <div class="col-md-3 col-sm-12">
+                                        <button type="button" class="btn btn-success btn-block font-weight-bold" style="height: 38px;" id="btnAddDirectProduct">
+                                            <i class="fas fa-plus-circle mr-1"></i> Add to Return
                                         </button>
                                     </div>
                                 </div>
@@ -466,7 +519,7 @@
                                     {{-- General Return Reason --}}
                                     <div class="mb-4">
                                         <label class="form-label">General Return Reason</label>
-                                        <select class="form-select" name="return_reason" id="general_return_reason">
+                                        <select class="form-control" name="return_reason" id="general_return_reason">
                                             <option value="">-- Select Reason --</option>
                                             <option value="Damaged Goods">Damaged Goods</option>
                                             <option value="Wrong Item Delivered">Wrong Item Delivered</option>
@@ -480,40 +533,41 @@
                                     {{-- Refund Options --}}
                                     <div class="refund-card mb-4">
                                         <div class="sr-section-title">
-                                            <i class="fas fa-wallet text-primary"></i> Select Refund Method <span class="text-danger">*</span>
+                                            <i class="fas fa-wallet text-primary mr-1"></i> Select Refund Method <span class="text-danger">*</span>
                                         </div>
 
-                                        {{-- 1. Customer Ledger Adjustment --}}
-                                        <label class="refund-pill active" id="pillLedger">
-                                            <input type="radio" name="refund_type" value="ledger" checked>
-                                            <div>
-                                                <div>Customer Ledger Adjustment <span class="badge bg-primary ms-1">Recommended</span></div>
-                                                <small class="text-muted fw-normal d-block">Credits return amount directly to customer ledger. Customer debt is reduced.</small>
+                                        {{-- 1. Customer Ledger Adjustment (Hidden for Walk-in) --}}
+                                        <label class="refund-pill d-none" id="pillLedger">
+                                            <input type="radio" name="refund_type" value="ledger">
+                                            <div class="ml-2">
+                                                <div>Customer Ledger Adjustment <span class="badge badge-primary ml-1">Recommended</span></div>
+                                                <small class="text-muted font-weight-normal d-block">Credits return amount directly to customer ledger. Customer debt is reduced.</small>
                                             </div>
                                         </label>
 
                                         {{-- 2. Cash Refund --}}
-                                        <label class="refund-pill" id="pillCash">
-                                            <input type="radio" name="refund_type" value="cash">
-                                            <div>
+                                        <label class="refund-pill active" id="pillCash">
+                                            <input type="radio" name="refund_type" value="cash" checked>
+                                            <div class="ml-2">
                                                 <div>Cash Refund</div>
-                                                <small class="text-muted fw-normal d-block">Cash is paid immediately to customer from Cash Account.</small>
+                                                <small class="text-muted font-weight-normal d-block">Cash is paid immediately to customer from Cash Account.</small>
                                             </div>
                                         </label>
 
                                         {{-- 3. Bank Refund --}}
                                         <label class="refund-pill" id="pillBank">
                                             <input type="radio" name="refund_type" value="bank">
-                                            <div>
+                                            <div class="ml-2">
                                                 <div>Bank Refund</div>
-                                                <small class="text-muted fw-normal d-block">Refund is processed via Bank account transfer / cheque.</small>
+                                                <small class="text-muted font-weight-normal d-block">Refund is processed via Bank account transfer / cheque.</small>
                                             </div>
                                         </label>
 
-                                        {{-- Account Selection (Shown only when Cash or Bank is selected) --}}
-                                        <div id="accountSelectWrapper" class="mt-3 p-3 bg-white border rounded d-none">
-                                            <label class="form-label" id="accountSelectLabel">Select Payment Account <span class="text-danger">*</span></label>
-                                            <select class="form-select" name="refund_account_id" id="refund_account_id">
+                                        {{-- Account Selection (Shown when Cash or Bank is selected) --}}
+                                        <div id="accountSelectWrapper" class="mt-3 p-3 bg-white border rounded">
+                                            <label class="form-label" id="accountSelectLabel">Select CASH Account <span class="text-danger">*</span></label>
+                                            <select class="form-control" name="refund_account_id" id="refund_account_id">
+                                                <option value="">-- Select Refund Account --</option>
                                                 @foreach ($accounts as $acc)
                                                     @php
                                                         $isCash = stripos($acc->title, 'Cash') !== false || ($acc->account_code === 'CASH');
@@ -530,15 +584,15 @@
 
                                     {{-- Stock Adjustment Summary Indicator --}}
                                     <div class="p-3 bg-light border rounded mb-3">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small text-muted text-uppercase">Stock Adjustment Preview:</span>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="font-weight-bold small text-muted text-uppercase">Stock Adjustment Preview:</span>
                                         </div>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <span class="badge badge-good px-3 py-2 fw-semibold">
-                                                <i class="fas fa-boxes me-1"></i> Good Stock (Restocked): <span id="summaryGoodPieces">0</span> pcs
+                                        <div class="d-flex flex-wrap">
+                                            <span class="badge badge-good px-3 py-2 font-weight-bold mr-2 mb-1">
+                                                <i class="fas fa-boxes mr-1"></i> Good Stock (Restocked): <span id="summaryGoodPieces">0</span> pcs
                                             </span>
-                                            <span class="badge badge-damaged px-3 py-2 fw-semibold">
-                                                <i class="fas fa-tools me-1"></i> Damaged Stock (Segregated): <span id="summaryDamagedPieces">0</span> pcs
+                                            <span class="badge badge-damaged px-3 py-2 font-weight-bold mb-1">
+                                                <i class="fas fa-tools mr-1"></i> Damaged Stock (Segregated): <span id="summaryDamagedPieces">0</span> pcs
                                             </span>
                                         </div>
                                     </div>
@@ -602,14 +656,14 @@
                                     </div>
 
                                     {{-- Action Buttons --}}
-                                    <div class="mt-4 d-grid gap-2">
-                                        <button type="submit" id="btnSaveAndPrint" name="action_btn" value="save_and_print" class="btn btn-success py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm" style="border-radius: 8px;">
-                                            <i class="fas fa-print"></i> Save Return & Print Voucher
+                                    <div class="mt-4">
+                                        <button type="submit" id="btnSaveAndPrint" name="action_btn" value="save_and_print" class="btn btn-success btn-block py-2 font-weight-bold shadow-sm mb-2" style="border-radius: 8px;">
+                                            <i class="fas fa-print mr-1"></i> Save Return &amp; Print Voucher
                                         </button>
-                                        <button type="submit" id="btnSave" name="action_btn" value="save" class="btn btn-primary py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm" style="border-radius: 8px;">
-                                            <i class="fas fa-save"></i> Save Return Only
+                                        <button type="submit" id="btnSave" name="action_btn" value="save" class="btn btn-primary btn-block py-2 font-weight-bold shadow-sm mb-2" style="border-radius: 8px;">
+                                            <i class="fas fa-save mr-1"></i> Save Return Only
                                         </button>
-                                        <a href="{{ route('sale.index') }}" class="btn btn-outline-secondary py-2 fw-medium" style="border-radius: 8px;">
+                                        <a href="{{ route('sale.index') }}" class="btn btn-outline-secondary btn-block py-2 font-weight-bold" style="border-radius: 8px;">
                                             Cancel
                                         </a>
                                     </div>
@@ -672,8 +726,11 @@
             // 0. Return Mode Switcher (Option 1 vs Option 2)
             $('input[name="return_type"]').on('change', function() {
                 currentReturnMode = $(this).val();
+                $('#lblModeInvoice').removeClass('active');
+                $('#lblModeDirect').removeClass('active-direct');
 
                 if (currentReturnMode === 'direct') {
+                    $('#lblModeDirect').addClass('active-direct');
                     // Switch to Direct Return Mode
                     $('#invoiceSelectCol').addClass('d-none');
                     $('#directReturnBadgeCol').removeClass('d-none');
@@ -687,6 +744,7 @@
 
                     renderDirectEmptyTable();
                 } else {
+                    $('#lblModeInvoice').addClass('active');
                     // Switch to Return Against Invoice Mode
                     $('#invoiceSelectCol').removeClass('d-none');
                     $('#directReturnBadgeCol').addClass('d-none');
@@ -702,19 +760,27 @@
             });
 
             // 1. Customer Selection Changed -> Filter Invoice Dropdown
+            function syncWalkinRefundUI(custId) {
+                if (custId === 'walkin' || custId === 'all' || !custId) {
+                    $('#pillLedger').addClass('d-none');
+                    if ($('input[name="refund_type"]:checked').val() === 'ledger') {
+                        $('#pillCash').find('input').prop('checked', true).trigger('change');
+                    }
+                } else {
+                    $('#pillLedger').removeClass('d-none');
+                }
+            }
+
+            syncWalkinRefundUI($('#customer_id').val());
+            updateAccountDropdown($('input[name="refund_type"]:checked').val() || 'cash');
+
             $('#customer_id').on('change', function() {
                 if (isSyncingFromInvoice) return;
 
                 const customerId = $(this).val();
                 if (!customerId) return;
 
-                if (customerId === 'walkin') {
-                    // Walk-in customer has no customer ledger in ERP: switch to cash refund
-                    $('#pillLedger').addClass('opacity-50').css('pointer-events', 'none');
-                    $('#pillCash').find('input').prop('checked', true).trigger('change');
-                } else {
-                    $('#pillLedger').removeClass('opacity-50').css('pointer-events', 'auto');
-                }
+                syncWalkinRefundUI(customerId);
 
                 if (currentReturnMode === 'invoice') {
                     const url = "{{ url('sale/return/get-invoices-by-customer') }}/" + customerId;
@@ -882,7 +948,7 @@
                                     ${isFullyReturned ? 'disabled' : ''}>
                             </td>
                             <td>
-                                <select class="form-select form-select-sm row-reason" name="item_reason[${idx}]" ${isFullyReturned ? 'disabled' : ''}>
+                                <select class="form-control form-control-sm row-reason" name="item_reason[${idx}]" ${isFullyReturned ? 'disabled' : ''}>
                                     <option value="Damaged Goods">Damaged</option>
                                     <option value="Wrong Item">Wrong Item</option>
                                     <option value="Quality Issue" selected>Quality Issue</option>
@@ -891,7 +957,7 @@
                                 </select>
                             </td>
                             <td>
-                                <select class="form-select form-select-sm row-condition" name="stock_condition[${idx}]" ${isFullyReturned ? 'disabled' : ''}>
+                                <select class="form-control form-control-sm row-condition" name="stock_condition[${idx}]" ${isFullyReturned ? 'disabled' : ''}>
                                     <option value="good" selected>Good Stock (Restock)</option>
                                     <option value="damaged">Damaged (Quarantine)</option>
                                 </select>
@@ -961,9 +1027,9 @@
 
                 const variantBadgeHtml = productData.has_variant ? `
                     <br>
-                    <span class="badge bg-light text-dark border me-1">Variant: ${escapeHtml(productData.variant_name)}</span>
-                    <span class="badge bg-info-subtle text-info-emphasis border me-1">Size: ${escapeHtml(productData.size)}</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis border">Color: ${escapeHtml(productData.color_val)}</span>
+                    <span class="badge badge-light text-dark border mr-1">Variant: ${escapeHtml(productData.variant_name)}</span>
+                    <span class="badge badge-info mr-1">Size: ${escapeHtml(productData.size)}</span>
+                    <span class="badge badge-secondary">Color: ${escapeHtml(productData.color_val)}</span>
                     <br><small class="text-muted">SKU: ${escapeHtml(productData.sku)} | Barcode: ${escapeHtml(productData.barcode || '-')}</small>
                 ` : `
                     ${productData.sku ? `<br><small class="text-muted">Code: ${escapeHtml(productData.sku)}</small>` : ''}
@@ -971,19 +1037,19 @@
 
                 const rowHtml = `
                     <tr data-idx="${idx}" data-row-key="${escapeHtml(rowKey)}">
-                        <td class="text-center fw-bold text-muted row-counter">${rowNum}</td>
+                        <td class="text-center font-weight-bold text-muted row-counter">${rowNum}</td>
                         <td>
                             <input type="hidden" class="input-product-id" name="product_id[${idx}]" value="${productData.product_id}">
                             <input type="hidden" name="color[${idx}]" value="${escapeHtml(productData.variant_data || '')}">
                             <strong>${escapeHtml(productData.item_name)}</strong>
-                            ${productData.unit ? `<span class="badge bg-light text-secondary border ms-1">${escapeHtml(productData.unit)}</span>` : ''}
-                            ${productData.brand ? `<span class="badge bg-light text-secondary border ms-1">${escapeHtml(productData.brand)}</span>` : ''}
+                            ${productData.unit ? `<span class="badge badge-light text-secondary border ml-1">${escapeHtml(productData.unit)}</span>` : ''}
+                            ${productData.brand ? `<span class="badge badge-light text-secondary border ml-1">${escapeHtml(productData.brand)}</span>` : ''}
                             ${variantBadgeHtml}
                         </td>
                         <td class="text-center text-muted">-</td>
                         <td class="text-center text-muted">-</td>
                         <td class="text-center">
-                            <span class="badge bg-info mb-1">${productData.has_variant ? 'Variant' : 'Direct'}</span>
+                            <span class="badge badge-info mb-1">${productData.has_variant ? 'Variant' : 'Direct'}</span>
                             <br><small class="text-muted">Stock: ${parseFloat(productData.available_stock || 0).toFixed(0)} ${escapeHtml(productData.unit || 'pcs')}</small>
                         </td>
                         <td class="text-center">
@@ -994,25 +1060,25 @@
                                 name="qty[${idx}]" 
                                 value="1">
                         </td>
-                        <td class="text-end">
+                        <td class="text-right">
                             <input type="number" 
                                 step="0.01" 
                                 min="0" 
-                                class="form-control form-control-sm input-rate row-rate text-end" 
+                                class="form-control form-control-sm input-rate row-rate text-right" 
                                 name="price[${idx}]" 
                                 value="${price.toFixed(2)}">
                         </td>
-                        <td class="text-end">
+                        <td class="text-right">
                             <input type="number" 
                                 step="0.01" 
                                 min="0" 
-                                class="form-control form-control-sm text-end row-disc" 
+                                class="form-control form-control-sm text-right row-disc" 
                                 style="width: 75px;" 
                                 name="item_disc[${idx}]" 
                                 value="0.00">
                         </td>
                         <td>
-                            <select class="form-select form-select-sm row-reason" name="item_reason[${idx}]">
+                            <select class="form-control form-control-sm row-reason" name="item_reason[${idx}]">
                                 <option value="Damaged Goods">Damaged</option>
                                 <option value="Wrong Item">Wrong Item</option>
                                 <option value="Quality Issue" selected>Quality Issue</option>
@@ -1021,7 +1087,7 @@
                             </select>
                         </td>
                         <td>
-                            <select class="form-select form-select-sm row-condition" name="stock_condition[${idx}]">
+                            <select class="form-control form-control-sm row-condition" name="stock_condition[${idx}]">
                                 <option value="good" selected>Good Stock (Restock)</option>
                                 <option value="damaged">Damaged (Quarantine)</option>
                             </select>
@@ -1195,27 +1261,22 @@
             // 6. Refund Method Selector
             function updateAccountDropdown(selectedType) {
                 $('#refund_account_id option').each(function() {
+                    const val = $(this).val();
+                    if (!val) return;
                     const accType = $(this).data('type');
                     if (selectedType === 'cash') {
-                        if (accType === 'cash' || accType === 'other') {
-                            $(this).show().prop('disabled', false);
-                        } else {
-                            $(this).hide().prop('disabled', true);
-                        }
+                        const ok = (accType === 'cash' || accType === 'other');
+                        $(this).toggle(ok).prop('disabled', !ok);
                     } else if (selectedType === 'bank') {
-                        if (accType === 'bank' || accType === 'other') {
-                            $(this).show().prop('disabled', false);
-                        } else {
-                            $(this).hide().prop('disabled', true);
-                        }
+                        const ok = (accType === 'bank' || accType === 'other');
+                        $(this).toggle(ok).prop('disabled', !ok);
                     }
                 });
 
-                // Pick first enabled option
-                const firstValid = $('#refund_account_id option:not(:disabled):first').val();
-                if (firstValid) {
-                    $('#refund_account_id').val(firstValid);
-                }
+                const firstValid = $('#refund_account_id option').filter(function() {
+                    return $(this).val() !== '' && !$(this).prop('disabled');
+                }).first().val();
+                $('#refund_account_id').val(firstValid || '');
             }
 
             $('input[name="refund_type"]').on('change', function() {
@@ -1225,7 +1286,7 @@
                 const val = $(this).val();
                 if (val === 'cash' || val === 'bank') {
                     $('#accountSelectWrapper').removeClass('d-none');
-                    $('#accountSelectLabel').text(`Select ${val.toUpperCase()} Account`);
+                    $('#accountSelectLabel').html(`Select ${val.toUpperCase()} Account <span class="text-danger">*</span>`);
                     updateAccountDropdown(val);
                 } else {
                     $('#accountSelectWrapper').addClass('d-none');
@@ -1270,6 +1331,21 @@
                 if (!hasReturnQty) {
                     e.preventDefault();
                     alert('Please enter a return quantity greater than 0 for at least one product before saving.');
+                    return false;
+                }
+
+                const custVal = $('#customer_id').val();
+                const refType = $('input[name="refund_type"]:checked').val();
+                const refAcc = $('#refund_account_id').val();
+
+                if ((custVal === 'walkin' || custVal === 'all' || !custVal) && refType === 'ledger') {
+                    e.preventDefault();
+                    alert('Walk-in customers cannot use Customer Ledger Adjustment. Please choose Cash Refund or Bank Refund.');
+                    return false;
+                }
+                if ((refType === 'cash' || refType === 'bank') && !refAcc) {
+                    e.preventDefault();
+                    alert('Please select a Cash or Bank account to issue the refund.');
                     return false;
                 }
 
