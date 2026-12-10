@@ -248,51 +248,19 @@
                 </div>
             </div>
 
-            {{-- <div class="row"> --}}
-            <div class="col-7">
-                <div class="gp-actions-center text-center">
-
-                    <a href="javascript:void(0)" class="gp-action-btn" data-bs-toggle="modal" data-bs-target="#vendorModal">
-                        <i class="fa fa-user-plus"></i>
-                        <span>Vendor</span>
-                    </a>
-
-
-                    <a href="#" class="gp-action-btn">
-                        <i class="fa fa-box"></i>
-                        <span>Item</span>
-                    </a>
-
-                    <a href="#" class="gp-action-btn danger" onclick="return confirm('Delete this gatepass?')">
-                        <i class="fa fa-trash"></i>
-                        <span>Delete</span>
-                    </a>
-
-                </div>
-            </div>
-            {{-- </div> --}}
-
-            <!-- Right : Back Button -->
-            <div class="col-md-2 text-end">
+            <div class="col-md-9 text-end">
                 <a href="{{ route('InwardGatepass.home') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fa fa-arrow-left"></i> Back
                 </a>
             </div>
-
         </div>
-
-        <!-- ROW 2 : Actions -->
-
-
     </div>
 
-
-    {{-- {{ route('InwardGatepass.home') }} --}}
     <div class="gp-card">
-        <div class="gp-head">
-            <h6>Inwards Gate Pass</h6>
+        <div class="gp-head" style="background: #f8fafc;">
+            <h6><i class="fas fa-truck-loading text-primary me-2"></i>New Inward Gatepass (Stock Entry Only)</h6>
             <div class="d-flex gap-2">
-                <button form="gatepassForm" class="btn btn-primary btn-slim">Save</button>
+                <button form="gatepassForm" class="btn btn-primary btn-slim px-3"><i class="fas fa-save me-1"></i> Save Gatepass</button>
             </div>
         </div>
 
@@ -313,103 +281,110 @@
             <form action="{{ route('store.InwardGatepass') }}" method="POST" id="gatepassForm">
                 @csrf
 
-                {{-- Top fields --}}
-                {{-- Top fields in 2 columns --}}
-                <div class="row mb-2">
-
-                    <!-- LEFT : Bill / Gatepass Info -->
-                    <div class="col-md-6">
-                        <div class="border rounded p-2 h-100">
-                            <h6 class="mb-2 text-muted">Bill / Gatepass Info</h6>
-
-                            <div class="gp-row gp-2 mb-2">
-                                <div>
-                                    <label>Date</label>
-                                    <input type="date" name="gatepass_date" class="form-control"
-                                        value="{{ old('gatepass_date', date('Y-m-d')) }}">
-                                </div>
-
-                                <div>
-                                    <label>Branch</label>
-                                    <select name="branch_id" class="form-select select2">
-                                        <option value="">Select One</option>
-                                        @foreach ($branches as $item)
-                                            <option value="{{ $item->id }}"
-                                                {{ old('branch_id') == $item->id ? 'selected' : '' }}>
-                                                {{ $item->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label>Warehouse</label>
-                                    <select name="warehouse_id" class="form-select select2">
-                                        <option value="">Select One</option>
-                                        @foreach ($warehouses as $item)
-                                            <option value="{{ $item->id }}"
-                                                {{ old('warehouse_id') == $item->id ? 'selected' : '' }}>
-                                                {{ $item->warehouse_name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label>Bilty No</label>
-                                    <input type="text" name="bilty_no" class="form-control"
-                                        value="{{ old('bilty_no') }}">
-                                </div>
+                <div class="row g-3 mb-3 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                    <div class="col-md-5">
+                        <label class="fw-bold text-dark">Vendor <span class="text-danger">*</span></label>
+                        <div class="d-flex gap-1">
+                            <div style="flex:1;">
+                                <select name="vendor_id" id="vendor_id" class="form-select select2" required>
+                                    <option value="">-- Select Vendor --</option>
+                                    @foreach ($vendors as $item)
+                                        <option value="{{ $item->id }}" {{ old('vendor_id') == $item->id ? 'selected' : '' }}>
+                                            {{ $item->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="$('#vendorModal').modal('show')" title="Add New Vendor">
+                                <i class="fa fa-plus"></i>
+                            </button>
                         </div>
                     </div>
-
-                    <!-- RIGHT : Vendor Info -->
-                    <div class="col-md-6">
-                        <div class="border rounded p-2 h-100">
-                            <h6 class="mb-2 text-muted">Vendor / Transport Info</h6>
-
-                            <div class="gp-row gp-2 mb-2">
-                                <div>
-                                    <label>Vendor</label>
-                                    
-                                    <select name="vendor_id" id="vendor_id" class="form-select select2">
-                                        <option value="">Select One</option>
-                                        @foreach ($vendors as $item)
-                                            <option value="{{ $item->id }}"
-                                                {{ old('vendor_id') == $item->id ? 'selected' : '' }}>
-                                                {{ $item->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div style="grid-column:span 2">
-                                    <label>Transport Name</label>
-                                    <input type="text" name="transport_name" class="form-control"
-                                        value="{{ old('transport_name') }}">
-                                </div>
-
-                                <div style="grid-column:span 2">
-                                    <label>Note</label>
-                                    <input type="text" name="note" class="form-control" value="{{ old('note') }}">
-                                </div>
-                            </div>
-                        </div>
+                    <div class="col-md-3">
+                        <label class="fw-bold text-dark">Gatepass Date <span class="text-danger">*</span></label>
+                        <input type="date" name="gatepass_date" class="form-control" value="{{ old('gatepass_date', date('Y-m-d')) }}" required>
                     </div>
-
+                    <div class="col-md-4">
+                        <label class="fw-bold text-dark">Note / Remarks</label>
+                        <input type="text" name="note" class="form-control" placeholder="Optional note..." value="{{ old('note') }}">
+                    </div>
                 </div>
 
+
+                {{-- 1. Product Search / Auto-Create (Quick-Purchase Style, No Costing) --}}
+                <div class="border rounded p-3 mb-3" style="background: #ffffff; border-color: #dbeafe !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-primary mb-0"><i class="fas fa-box-open me-1"></i> Select Existing Product or Create New</h6>
+                        <span id="gpProductModeBadge" class="badge bg-secondary">New Product</span>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="fw-bold d-block">Category <span class="text-danger">*</span></label>
+                            <select id="gpInlineCategoryId" class="form-control select2">
+                                <option value="">-- All Categories --</option>
+                                @foreach($categories as $cat)
+                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="fw-bold d-block">Sub Category</label>
+                            <select id="gpInlineSubCategoryId" class="form-control select2">
+                                <option value="">-- Select Sub Category --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 position-relative">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="fw-bold mb-0">Base Product Name <span class="text-danger">*</span></label>
+                                <small id="gpSearchCountBadge" class="text-primary fw-bold"></small>
+                            </div>
+                            <input type="hidden" id="gpInlineProductId">
+                            <input type="text" id="gpInlineProductName" class="form-control" placeholder="Type product name to search or create new..." autocomplete="off">
+                            <div id="gpInlineSearchDropdown" class="list-group shadow position-absolute w-100 bg-white border rounded" style="z-index: 2050; max-height: 240px; overflow-y: auto; display: none; top: 100%; left: 0;"></div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong style="font-size:13px;"><i class="fas fa-layer-group text-primary me-1"></i> Variants &amp; Received Qty (No Costing)</strong>
+                        <button type="button" id="gpInlineAddVariantBtn" class="btn btn-sm btn-outline-primary">+ Add Variant</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered mb-2">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>SIZE *</th>
+                                    <th>COLOR *</th>
+                                    <th style="width:140px;">RECEIVED QTY *</th>
+                                    <th style="width:60px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="gpInlineVariantsBody">
+                                <tr>
+                                    <td><input type="text" class="form-control gp-in-size" placeholder="e.g. M, L, XL"></td>
+                                    <td><input type="text" class="form-control gp-in-color" placeholder="e.g. Red, Blue"></td>
+                                    <td><input type="number" class="form-control gp-in-qty text-end" min="0" value="0"></td>
+                                    <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-in-remove">X</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="text-end">
+                        <button type="button" id="gpInlineAddToListBtn" class="btn btn-success btn-sm px-3 fw-bold">
+                            <i class="fas fa-plus-circle me-1"></i> Add Product / Variants to Gatepass
+                        </button>
+                    </div>
+                </div>
 
                 {{-- Items table --}}
                 <div class="table-responsive compact mb-2">
                     <table class="table table-sm mb-0">
                         <thead>
                             <tr class="text-center">
-                                <th style="min-width:280px;">Product</th>
-                                <th style="min-width:120px;">Item Code</th>
-                                <th style="min-width:120px;">Brand</th>
-                                <th style="min-width:100px;">Unit</th>
+                                <th style="min-width:240px;">Product</th>
+                                <th style="min-width:140px;">Variant</th>
+                                <th style="min-width:100px;">Item Code</th>
+                                <th style="min-width:100px;">Brand</th>
+                                <th style="min-width:80px;">Unit</th>
                                 <th style="min-width:90px;">Qty</th>
                                 <th style="width:80px">Action</th>
                             </tr>
@@ -418,10 +393,12 @@
                             <tr>
                                 <td class="searchWrap">
                                     <input type="hidden" name="product_id[]" class="product_id">
+                                    <input type="hidden" name="color[]" class="variant_color_json">
                                     <input type="text" class="form-control productSearch"
                                         placeholder="Search product by name/code" autocomplete="off">
                                     <div class="searchResults"></div>
                                 </td>
+                                <td><input type="text" class="form-control variant_label" readonly placeholder="-"></td>
                                 <td><input type="text" name="item_code[]" class="form-control" readonly></td>
                                 <td><input type="text" name="brand[]" class="form-control" readonly></td>
                                 <td><input type="text" name="unit[]" class="form-control" readonly></td>
@@ -437,7 +414,7 @@
 
                 <div class="gp-foot">
                     <button type="button" id="addRowBtn" class="btn btn-outline-primary btn-slim">Add Row</button>
-                    <button type="submit" class="btn btn-primary btn-slim">Submit Gatepass</button>
+                    <button type="submit" class="btn btn-primary btn-slim px-4">Submit Gatepass</button>
                 </div>
             </form>
             <!-- Modal for Add/Edit Vendor -->
@@ -639,4 +616,383 @@ $(document).ready(function () {
             }
         });
     });
+</script>
+
+<!-- Quick Product & Variants Modal (No Costing) -->
+<div class="modal fade" id="quickGpProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Quick Add Product / Variants (Stock Only)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="fw-bold">Select Existing Product (Optional)</label>
+                        <select id="gpQuickExistingProduct" class="form-select" style="width:100%;">
+                            <option value="">-- Create New Product --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="fw-bold">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" id="gpQuickProductName" class="form-control" placeholder="Enter product name">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="fw-bold">Category <span class="text-danger">*</span></label>
+                        <select id="gpQuickCategoryId" class="form-select">
+                            <option value="">Select Category</option>
+                            @foreach($categories as $cat)
+                                <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong style="font-size:13px;">Variants &amp; Received Qty (No Costing)</strong>
+                    <button type="button" id="gpAddVariantRowBtn" class="btn btn-sm btn-outline-primary">+ Add Variant</button>
+                </div>
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Size</th>
+                            <th>Color</th>
+                            <th style="width:130px;">Received Qty</th>
+                            <th style="width:50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="gpQuickVariantsBody">
+                        <tr>
+                            <td><input type="text" class="form-control gp-v-size" placeholder="e.g. M"></td>
+                            <td><input type="text" class="form-control gp-v-color" placeholder="e.g. Black"></td>
+                            <td><input type="number" class="form-control gp-v-qty text-end" min="0" value="1"></td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-v-remove">X</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="gpSaveQuickProductBtn" class="btn btn-success btn-sm">Add to Gatepass</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    $('#gpQuickExistingProduct').select2({
+        dropdownParent: $('#quickGpProductModal'),
+        placeholder: 'Search existing product or leave empty to create new...',
+        allowClear: true,
+        ajax: {
+            url: "{{ route('purchase.quick_search_products') }}",
+            dataType: 'json',
+            delay: 250,
+            data: function(params) { return { q: params.term || '' }; },
+            processResults: function(data) { return { results: data.results || data }; }
+        }
+    }).on('select2:select', function(e) {
+        let data = e.params.data;
+        $('#gpQuickProductName').val(data.item_name || data.text).prop('readonly', true);
+        if (data.category_id) $('#gpQuickCategoryId').val(data.category_id);
+        let $tbody = $('#gpQuickVariantsBody').empty();
+        let variants = data.variants || [];
+        if (variants.length > 0) {
+            variants.forEach(function(v) {
+                $tbody.append(`
+                    <tr>
+                        <td><input type="text" class="form-control gp-v-size" value="${v.size || ''}"></td>
+                        <td><input type="text" class="form-control gp-v-color" value="${v.color || ''}"></td>
+                        <td><input type="number" class="form-control gp-v-qty text-end" min="0" value="0"></td>
+                        <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-v-remove">X</button></td>
+                    </tr>
+                `);
+            });
+        } else {
+            $('#gpAddVariantRowBtn').trigger('click');
+        }
+    }).on('select2:clear', function() {
+        $('#gpQuickProductName').val('').prop('readonly', false);
+        $('#gpQuickVariantsBody').html(`
+            <tr>
+                <td><input type="text" class="form-control gp-v-size" placeholder="e.g. M"></td>
+                <td><input type="text" class="form-control gp-v-color" placeholder="e.g. Black"></td>
+                <td><input type="number" class="form-control gp-v-qty text-end" min="0" value="1"></td>
+                <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-v-remove">X</button></td>
+            </tr>
+        `);
+    });
+
+    $('#gpAddVariantRowBtn').on('click', function() {
+        $('#gpQuickVariantsBody').append(`
+            <tr>
+                <td><input type="text" class="form-control gp-v-size" placeholder="e.g. L"></td>
+                <td><input type="text" class="form-control gp-v-color" placeholder="e.g. White"></td>
+                <td><input type="number" class="form-control gp-v-qty text-end" min="0" value="1"></td>
+                <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-v-remove">X</button></td>
+            </tr>
+        `);
+    });
+
+    $(document).on('click', '.gp-v-remove', function() {
+        if ($('#gpQuickVariantsBody tr').length > 1) $(this).closest('tr').remove();
+    });
+
+    // Inline Quick-Purchase Style Search & Variants
+    let gpSearchTimer = null;
+    function searchInlineProducts() {
+        let q = $('#gpInlineProductName').val().trim();
+        let catId = $('#gpInlineCategoryId').val();
+        if (!q && !catId) {
+            $('#gpInlineSearchDropdown').hide().empty();
+            $('#gpSearchCountBadge').text('');
+            return;
+        }
+        $.get("{{ route('purchase.quick_search_products') }}", { q: q, category_id: catId }, function(res) {
+            let items = res.results || res || [];
+            if (catId) {
+                items = items.filter(p => String(p.category_id) === String(catId));
+            }
+            let $dd = $('#gpInlineSearchDropdown').empty();
+            if (items.length > 0) {
+                $('#gpSearchCountBadge').text(items.length + ' Found');
+                items.forEach(function(p) {
+                    let vCount = (p.variants || []).length;
+                    let $row = $(`
+                        <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2" style="cursor:pointer;">
+                            <div>
+                                <strong>[${p.item_code || ''}] ${p.item_name || p.text}</strong>
+                                <div class="small text-muted">${vCount} variants</div>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm">Select</button>
+                        </div>
+                    `);
+                    $row.on('click', function() {
+                        $('#gpInlineProductId').val(p.id);
+                        $('#gpInlineProductName').val(p.item_name || p.text);
+                        if (p.category_id) {
+                            $('#gpInlineCategoryId').val(p.category_id).trigger('change.select2');
+                            let $sub = $('#gpInlineSubCategoryId').empty().append('<option value="">-- Select Sub Category --</option>');
+                            $.get("{{ url('/get-subcategories') }}/" + p.category_id, function(subs) {
+                                (subs || []).forEach(function(s) {
+                                    $sub.append(`<option value="${s.id}">${s.name}</option>`);
+                                });
+                                if (p.sub_category_id) {
+                                    $sub.val(p.sub_category_id);
+                                }
+                                $sub.trigger('change.select2');
+                            });
+                        }
+                        $('#gpProductModeBadge').removeClass('bg-secondary').addClass('bg-success').text('Existing Product Selected');
+                        $dd.hide();
+
+                        let $tbody = $('#gpInlineVariantsBody').empty();
+                        if (vCount > 0) {
+                            p.variants.forEach(function(v) {
+                                $tbody.append(`
+                                    <tr>
+                                        <td><input type="text" class="form-control gp-in-size" value="${v.size || ''}"></td>
+                                        <td><input type="text" class="form-control gp-in-color" value="${v.color || ''}"></td>
+                                        <td><input type="number" class="form-control gp-in-qty text-end" min="0" value="0"></td>
+                                        <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-in-remove">X</button></td>
+                                    </tr>
+                                `);
+                            });
+                        } else {
+                            $('#gpInlineAddVariantBtn').trigger('click');
+                        }
+                    });
+                    $dd.append($row);
+                });
+                $dd.show();
+            } else {
+                $('#gpSearchCountBadge').text('New Product');
+                $dd.hide().empty();
+            }
+        });
+    }
+
+    $('#gpInlineProductName').on('input', function() {
+        $('#gpInlineProductId').val('');
+        $('#gpProductModeBadge').removeClass('bg-success').addClass('bg-secondary').text('New Product');
+        clearTimeout(gpSearchTimer);
+        gpSearchTimer = setTimeout(searchInlineProducts, 100);
+    });
+
+    $('#gpInlineCategoryId').on('change', function() {
+        let catId = $(this).val();
+        let $sub = $('#gpInlineSubCategoryId').empty().append('<option value="">-- Select Sub Category --</option>');
+        if (catId) {
+            $.get("{{ url('/get-subcategories') }}/" + catId, function(subs) {
+                (subs || []).forEach(function(s) {
+                    $sub.append(`<option value="${s.id}">${s.name}</option>`);
+                });
+                $sub.trigger('change.select2');
+            });
+        }
+        if (!$('#gpInlineProductId').val()) {
+            searchInlineProducts();
+        }
+    });
+
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('#gpInlineProductName, #gpInlineSearchDropdown').length) {
+            $('#gpInlineSearchDropdown').hide();
+        }
+    });
+
+    $('#gpInlineAddVariantBtn').on('click', function() {
+        $('#gpInlineVariantsBody').append(`
+            <tr>
+                <td><input type="text" class="form-control gp-in-size" placeholder="e.g. L"></td>
+                <td><input type="text" class="form-control gp-in-color" placeholder="e.g. Black"></td>
+                <td><input type="number" class="form-control gp-in-qty text-end" min="0" value="0"></td>
+                <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-in-remove">X</button></td>
+            </tr>
+        `);
+    });
+
+    $(document).on('click', '.gp-in-remove', function() {
+        if ($('#gpInlineVariantsBody tr').length > 1) $(this).closest('tr').remove();
+    });
+
+    $('#gpInlineAddToListBtn').on('click', function() {
+        let productId = $('#gpInlineProductId').val();
+        let name = $('#gpInlineProductName').val().trim();
+        let catId = $('#gpInlineCategoryId').val();
+        if (!name) { Swal.fire('Error', 'Base Product Name is required.', 'error'); return; }
+        if (!productId && !catId) { Swal.fire('Error', 'Category is required for new product.', 'error'); return; }
+
+        let sizes = [], colors = [], qtys = [];
+        $('#gpInlineVariantsBody tr').each(function() {
+            let q = parseFloat($(this).find('.gp-in-qty').val()) || 0;
+            if (q > 0) {
+                sizes.push($(this).find('.gp-in-size').val());
+                colors.push($(this).find('.gp-in-color').val());
+                qtys.push(q);
+            }
+        });
+
+        if (qtys.length === 0) {
+            Swal.fire('Warning', 'Please enter Qty > 0 for at least one variant.', 'warning');
+            return;
+        }
+
+        let $btn = $(this);
+        let origHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Adding...');
+
+        $.post("{{ route('InwardGatepass.quick_product') }}", {
+            _token: "{{ csrf_token() }}",
+            product_id: productId,
+            base_product_name: name,
+            category_id: catId,
+            sub_category_id: $('#gpInlineSubCategoryId').val(),
+            variant_size: sizes,
+            variant_color: colors,
+            qty: qtys
+        }, function(res) {
+            $btn.prop('disabled', false).html(origHtml);
+            if (res.success && res.rows.length > 0) {
+                $('#gatepassItems tr').each(function() {
+                    if (!$(this).find('.product_id').val()) $(this).remove();
+                });
+                res.rows.forEach(function(r) {
+                    let safeJson = $('<div>').text(r.variant_json).html().replace(/"/g, '&quot;');
+                    $('#gatepassItems').append(`
+                        <tr>
+                            <td class="searchWrap">
+                                <input type="hidden" name="product_id[]" class="product_id" value="${r.product_id}">
+                                <input type="hidden" name="color[]" class="variant_color_json" value="${safeJson}">
+                                <input type="text" class="form-control productSearch" value="${r.product_name}" readonly>
+                            </td>
+                            <td><input type="text" class="form-control variant_label" value="${r.variant_label}" readonly></td>
+                            <td><input type="text" name="item_code[]" class="form-control" value="${r.item_code || ''}" readonly></td>
+                            <td><input type="text" name="brand[]" class="form-control" readonly></td>
+                            <td><input type="text" name="unit[]" class="form-control" value="Pcs" readonly></td>
+                            <td><input type="number" name="qty[]" class="form-control quantity text-end" min="1" value="${r.qty}"></td>
+                            <td class="text-center"><button type="button" class="btn btn-outline-danger btn-slim remove-row">X</button></td>
+                        </tr>
+                    `);
+                });
+                // Reset inline box for next product
+                $('#gpInlineProductId').val('');
+                $('#gpInlineProductName').val('');
+                $('#gpProductModeBadge').removeClass('bg-success').addClass('bg-secondary').text('New Product');
+                $('#gpSearchCountBadge').text('');
+                $('#gpInlineVariantsBody').html(`
+                    <tr>
+                        <td><input type="text" class="form-control gp-in-size" placeholder="e.g. M, L, XL"></td>
+                        <td><input type="text" class="form-control gp-in-color" placeholder="e.g. Red, Blue"></td>
+                        <td><input type="number" class="form-control gp-in-qty text-end" min="0" value="0"></td>
+                        <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-in-remove">X</button></td>
+                    </tr>
+                `);
+            } else {
+                Swal.fire('Warning', 'Please enter Qty > 0 for at least one variant.', 'warning');
+            }
+        }).fail(function(xhr) {
+            $btn.prop('disabled', false).html(origHtml);
+            Swal.fire('Error', xhr.responseJSON?.message || 'Failed to add product.', 'error');
+        });
+    });
+
+    $('#gpSaveQuickProductBtn').on('click', function() {
+        let productId = $('#gpQuickExistingProduct').val();
+        let name = $('#gpQuickProductName').val().trim();
+        let catId = $('#gpQuickCategoryId').val();
+        if (!name) { Swal.fire('Error', 'Product Name is required.', 'error'); return; }
+        if (!productId && !catId) { Swal.fire('Error', 'Category is required for new product.', 'error'); return; }
+
+        let sizes = [], colors = [], qtys = [];
+        $('#gpQuickVariantsBody tr').each(function() {
+            sizes.push($(this).find('.gp-v-size').val());
+            colors.push($(this).find('.gp-v-color').val());
+            qtys.push($(this).find('.gp-v-qty').val());
+        });
+
+        $.post("{{ route('InwardGatepass.quick_product') }}", {
+            _token: "{{ csrf_token() }}",
+            product_id: productId,
+            base_product_name: name,
+            category_id: catId,
+            sub_category_id: $('#gpInlineSubCategoryId').val(),
+            variant_size: sizes,
+            variant_color: colors,
+            qty: qtys
+        }, function(res) {
+            if (res.success && res.rows.length > 0) {
+                $('#gatepassItems tr').each(function() {
+                    if (!$(this).find('.product_id').val()) $(this).remove();
+                });
+                res.rows.forEach(function(r) {
+                    let safeJson = $('<div>').text(r.variant_json).html().replace(/"/g, '&quot;');
+                    $('#gatepassItems').append(`
+                        <tr>
+                            <td class="searchWrap">
+                                <input type="hidden" name="product_id[]" class="product_id" value="${r.product_id}">
+                                <input type="hidden" name="color[]" class="variant_color_json" value="${safeJson}">
+                                <input type="text" class="form-control productSearch" value="${r.product_name}" readonly>
+                            </td>
+                            <td><input type="text" class="form-control variant_label" value="${r.variant_label}" readonly></td>
+                            <td><input type="text" name="item_code[]" class="form-control" value="${r.item_code || ''}" readonly></td>
+                            <td><input type="text" name="brand[]" class="form-control" readonly></td>
+                            <td><input type="text" name="unit[]" class="form-control" value="Pcs" readonly></td>
+                            <td><input type="number" name="qty[]" class="form-control quantity text-end" min="1" value="${r.qty}"></td>
+                            <td class="text-center"><button type="button" class="btn btn-outline-danger btn-slim remove-row">X</button></td>
+                        </tr>
+                    `);
+                });
+                $('#quickGpProductModal').modal('hide');
+            } else {
+                Swal.fire('Warning', 'Please enter Qty > 0 for at least one variant.', 'warning');
+            }
+        }).fail(function(xhr) {
+            $btn.prop('disabled', false).html(origHtml);
+            Swal.fire('Error', xhr.responseJSON?.message || 'Failed to add product.', 'error');
+        });
+    });
+});
 </script>

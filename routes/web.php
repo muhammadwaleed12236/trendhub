@@ -291,6 +291,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/purchase/quick', [PurchaseController::class, 'quickCreate'])->middleware('permission:purchases.create')->name('purchase.quick_create');
     Route::post('/purchase/quick', [PurchaseController::class, 'quickStore'])->middleware('permission:purchases.create')->name('purchase.quick_store');
     Route::get('/purchase/quick-search-products', [PurchaseController::class, 'quickSearchProducts'])->middleware('permission:purchases.create')->name('purchase.quick_search_products');
+    Route::get('/purchase/from-gatepasses', [PurchaseController::class, 'createFromGatepasses'])->middleware('permission:purchases.create')->name('purchase.from_gatepasses');
+    Route::get('/purchase/vendor-gatepasses/{vendorId}', [PurchaseController::class, 'getVendorPendingGatepasses'])->middleware('permission:purchases.create')->name('purchase.vendor_gatepasses');
+    Route::post('/purchase/from-gatepasses', [PurchaseController::class, 'storeFromGatepasses'])->middleware('permission:purchases.create')->name('purchase.store_from_gatepasses');
     
     // Purchase POS Routes
     Route::get('/purchase-pos', [App\Http\Controllers\PurchasePOSController::class, 'index'])->middleware('permission:purchase_pos.create')->name('purchase-pos.index');
@@ -315,6 +318,7 @@ Route::middleware('auth')->group(function () {
     // Inward Gatepass Routes
     Route::get('/InwardGatepass', [InwardgatepassController::class, 'index'])->middleware('permission:inward.gatepass.view')->name('InwardGatepass.home');
     Route::get('/add/InwardGatepass', [InwardgatepassController::class, 'create'])->middleware('permission:inward.gatepass.create')->name('add_inwardgatepass');
+    Route::post('/InwardGatepass/quick-product', [InwardgatepassController::class, 'quickProductStore'])->middleware('permission:inward.gatepass.create')->name('InwardGatepass.quick_product');
     Route::post('/InwardGatepass/store', [InwardgatepassController::class, 'store'])->middleware('permission:inward.gatepass.create')->name('store.InwardGatepass');
     Route::get('/InwardGatepass/{id}', [InwardgatepassController::class, 'show'])->middleware('permission:inward.gatepass.view')->name('InwardGatepass.show');
 

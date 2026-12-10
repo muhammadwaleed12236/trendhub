@@ -85,6 +85,14 @@ class POSController extends Controller
                     ->select('pi.qty as total_pieces', 'pi.color')
                     ->get();
 
+                $pendingGatepassList = DB::table('inward_gatepass_items as igi')
+                    ->join('inward_gatepasses as ig', 'ig.id', '=', 'igi.inward_gatepass_id')
+                    ->where('igi.product_id', $p->id)
+                    ->where('ig.status', 'pending')
+                    ->whereNotNull('igi.color')
+                    ->select('igi.qty as total_pieces', 'igi.color')
+                    ->get();
+
                 $purchaseReturnsList = DB::table('purchase_return_items as pri')
                     ->where('pri.product_id', $p->id)
                     ->select('pri.qty', 'pri.color')
@@ -107,11 +115,16 @@ class POSController extends Controller
                     
                     $initial = (float) ($v['stock'] ?? 0);
 
-                    // Calculate Purchased variant qty
+                    // Calculate Purchased variant qty (+ pending inward gatepasses)
                     $purchased = 0;
                     foreach ($purchasesList as $pItem) {
                         if ($this->matchSaleItemToVariant($pItem, $v)) {
                             $purchased += (float) $pItem->total_pieces;
+                        }
+                    }
+                    foreach ($pendingGatepassList as $gpItem) {
+                        if ($this->matchSaleItemToVariant($gpItem, $v)) {
+                            $purchased += (float) $gpItem->total_pieces;
                         }
                     }
 

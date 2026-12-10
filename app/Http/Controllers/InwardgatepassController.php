@@ -37,15 +37,129 @@ class InwardgatepassController extends Controller
         $branches = Branch::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('warehouse_name')->get();
         $vendors = Vendor::orderBy('name')->get();
+        $categories = \App\Models\Category::orderBy('name')->get();
 
-        return view('admin_panel.inward.create', compact('branches', 'warehouses', 'vendors'));
+        return view('admin_panel.inward.create', compact('branches', 'warehouses', 'vendors', 'categories'));
+    }
+
+    // QUICK CREATE / UPDATE PRODUCT + VARIANTS FOR GATEPASS (NO COSTING)
+    public function quickProductStore(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'nullable|exists:products,id',
+            'category_id' => 'required_without:product_id',
+            'base_product_name' => 'required|string',
+            'variant_size' => 'required|array|min:1',
+            'variant_color' => 'required|array|min:1',
+            'qty' => 'required|array|min:1',
+        ]);
+
+        $product = null;
+        if ($request->filled('product_id')) {
+            $product = Product::findOrFail($request->product_id);
+        } else {
+            $existing = Product::where('item_name', trim($request->base_product_name))->first();
+            if ($existing) {
+                $product = $existing;
+            } else {
+                $lastCode = Product::max('id') ?? 0;
+                $itemCode = 'ITEM-' . str_pad($lastCode + 1, 4, '0', STR_PAD_LEFT);
+                $product = Product::create([
+                    'creater_id' => auth()->id() ?? 1,
+                    'category_id' => $request->category_id,
+                    'sub_category_id' => $request->sub_category_id,
+                    'item_code' => $itemCode,
+                    'item_name' => trim($request->base_product_name),
+                    'size_mode' => 'by_size',
+                    'is_active' => 1,
+                    'total_m2' => 0,
+                    'total_stock_qty' => 0,
+                ]);
+            }
+        }
+
+        $existingVariants = [];
+        if (!empty($product->color)) {
+            $decoded = json_decode($product->color, true);
+            if (is_array($decoded)) {
+                $existingVariants = $decoded;
+            }
+        }
+
+        $sizes = $request->input('variant_size', []);
+        $colors = $request->input('variant_color', []);
+        $qtys = $request->input('qty', []);
+        $addedRows = [];
+
+        foreach ($sizes as $i => $sizeStr) {
+            $sizeVal = trim((string) $sizeStr);
+            $colorVal = trim((string) ($colors[$i] ?? ''));
+            $q = (float) ($qtys[$i] ?? 0);
+            if ($sizeVal === '' && $colorVal === '') {
+                continue;
+            }
+
+            $matched = null;
+            foreach ($existingVariants as $ev) {
+                if (
+                    strtolower(trim((string) ($ev['size'] ?? ''))) === strtolower($sizeVal) &&
+                    strtolower(trim((string) ($ev['color'] ?? ''))) === strtolower($colorVal)
+                ) {
+                    $matched = $ev;
+                    break;
+                }
+            }
+
+            if (!$matched) {
+                $matched = [
+                    'name' => trim($product->item_name . ' ' . $sizeVal . ' ' . $colorVal),
+                    'size' => $sizeVal ?: '-',
+                    'color' => $colorVal ?: '-',
+                    'stock' => 0,
+                    'sale_price' => (string) ($product->sale_price_per_piece ?? 0),
+                    'wholesale_price' => (string) ($product->wholesale_price ?? 0),
+                    'weight_per_piece' => '0',
+                    'purch_price' => (string) ($product->purchase_price_per_piece ?? 0),
+                    'alert' => '0',
+                    'barcode' => (string) rand(100000, 999999),
+                    'conv_factor' => 1,
+                    'is_base_variant' => empty($existingVariants) ? '1' : '0',
+                    'unit' => 'Pcs',
+                ];
+                $existingVariants[] = $matched;
+            }
+
+            if ($q > 0) {
+                $addedRows[] = [
+                    'product_id' => $product->id,
+                    'product_name' => $product->item_name,
+                    'item_code' => $product->item_code,
+                    'variant_json' => json_encode($matched),
+                    'variant_label' => ($matched['size'] ?? '-') . ' / ' . ($matched['color'] ?? '-'),
+                    'qty' => $q,
+                ];
+            }
+        }
+
+        $product->color = json_encode($existingVariants);
+        $product->save();
+
+        return response()->json([
+            'success' => true,
+            'rows' => $addedRows,
+        ]);
     }
 
     // STORE (movements + stocks)
     public function store(Request $request)
     {
+        $request->merge([
+            'branch_id' => $request->input('branch_id') ?: (\App\Models\Branch::value('id') ?? 1),
+            'warehouse_id' => $request->input('warehouse_id') ?: (\App\Models\Warehouse::value('id') ?? 1),
+        ]);
+
         $request->validate([
-            'branch_id' => 'required|exists:branches,id',
+            'branch_id' => 'nullable|integer',
             'warehouse_id' => 'required|exists:warehouses,id',
             'vendor_id' => 'required|exists:vendors,id',
             'gatepass_date' => 'required|date',
@@ -70,6 +184,7 @@ class InwardgatepassController extends Controller
             ]);
 
             $pids = $request->input('product_id', []);
+            $colors = $request->input('color', []);
             $qtys = $request->input('qty', []);
 
             $now = now();
@@ -77,6 +192,7 @@ class InwardgatepassController extends Controller
 
             for ($i = 0; $i < count($pids); $i++) {
                 $pid = (int) ($pids[$i] ?? 0);
+                $col = $colors[$i] ?? null;
                 $q = (float) ($qtys[$i] ?? 0);
                 if (! $pid || $q <= 0) {
                     continue;
@@ -85,6 +201,7 @@ class InwardgatepassController extends Controller
                 InwardGatepassItem::create([
                     'inward_gatepass_id' => $gatepass->id,
                     'product_id' => $pid,
+                    'color' => $col,
                     'qty' => $q,
                 ]);
 
@@ -136,7 +253,7 @@ class InwardgatepassController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'branch_id' => 'required|exists:branches,id',
+            'branch_id' => 'nullable|integer',
             'warehouse_id' => 'required|exists:warehouses,id',
             'vendor_id' => 'required|exists:vendors,id',
             'gatepass_date' => 'required|date',

@@ -1074,6 +1074,21 @@
                                                                     class="fas fa-shopping-cart"></i> Purchase</a>
                                                         </li>
                                                     @endcan
+                                                    @can('purchases.create')
+                                                        <li><a href="{{ route('purchase.from_gatepasses') }}"><i
+                                                                    class="fas fa-file-invoice-dollar"></i> Purchase from Gatepasses</a>
+                                                        </li>
+                                                    @endcan
+                                                    @can('inward.gatepass.view')
+                                                        <li><a href="{{ route('InwardGatepass.home') }}"><i
+                                                                    class="fas fa-truck-loading"></i> Inward Gatepasses</a>
+                                                        </li>
+                                                    @endcan
+                                                    @can('inward.gatepass.create')
+                                                        <li><a href="{{ route('add_inwardgatepass') }}"><i
+                                                                    class="fas fa-plus-square"></i> Add Inward Gatepass</a>
+                                                        </li>
+                                                    @endcan
                                                     @can('purchase_pos.create')
                                                         <li><a href="{{ route('purchase-pos.index') }}"><i
                                                                     class="fas fa-cash-register"></i> Purchase POS</a>

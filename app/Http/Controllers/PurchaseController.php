@@ -2015,4 +2015,184 @@ class PurchaseController extends Controller
         $return = \App\Models\PurchaseReturn::with(['vendor', 'warehouse', 'items.product'])->findOrFail($id);
         return view('admin_panel.purchase.purchase_return.show', compact('return'));
     }
+
+    /**
+     * Show Consolidated Purchase from Pending Inward Gatepasses
+     */
+    public function createFromGatepasses()
+    {
+        $vendors = Vendor::orderBy('name')->get();
+        $cashAndBankHeads = AccountHead::whereIn('name', ['Cash', 'Bank'])->pluck('id');
+        $accounts = Account::whereIn('head_id', $cashAndBankHeads)->where('status', 1)->orderBy('title')->get();
+        return view('admin_panel.purchase.from_gatepasses', compact('vendors', 'accounts'));
+    }
+
+    /**
+     * AJAX: Fetch pending Inward Gatepasses for a vendor
+     */
+    public function getVendorPendingGatepasses($vendorId)
+    {
+        $gatepasses = Inwardgatepass::with(['warehouse', 'items.product'])
+            ->where('vendor_id', $vendorId)
+            ->where('status', 'pending')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($gp) {
+                return [
+                    'id' => $gp->id,
+                    'gatepass_no' => $gp->gatepass_no ?? ('GP-' . str_pad($gp->id, 4, '0', STR_PAD_LEFT)),
+                    'gatepass_date' => $gp->gatepass_date,
+                    'warehouse_id' => $gp->warehouse_id,
+                    'warehouse_name' => $gp->warehouse->warehouse_name ?? 'Default',
+                    'items' => $gp->items->map(function ($item) {
+                        $vLabel = '-';
+                        if (!empty($item->color)) {
+                            $v = json_decode($item->color, true);
+                            if (is_array($v)) {
+                                $vLabel = ($v['size'] ?? '-') . ' / ' . ($v['color'] ?? '-');
+                            }
+                        }
+                        return [
+                            'product_id' => $item->product_id,
+                            'product_name' => $item->product->item_name ?? 'Product',
+                            'item_code' => $item->product->item_code ?? '',
+                            'color' => $item->color,
+                            'variant_label' => $vLabel,
+                            'qty' => (float) $item->qty,
+                            'default_price' => (float) ($item->product->purchase_price_per_piece ?? 0),
+                        ];
+                    }),
+                ];
+            });
+
+        return response()->json(['gatepasses' => $gatepasses]);
+    }
+
+    /**
+     * Store Consolidated Purchase Invoice from selected Gatepasses (NO double stock!)
+     */
+    public function storeFromGatepasses(Request $request)
+    {
+        $request->validate([
+            'vendor_id' => 'required|exists:vendors,id',
+            'gatepass_ids' => 'required|array|min:1',
+            'gatepass_ids.*' => 'exists:inward_gatepasses,id',
+            'purchase_date' => 'required|date',
+            'product_id' => 'required|array|min:1',
+            'qty' => 'required|array',
+            'price' => 'required|array',
+        ]);
+
+        $purchase = DB::transaction(function () use ($request) {
+            $gatepasses = Inwardgatepass::whereIn('id', $request->gatepass_ids)
+                ->where('vendor_id', $request->vendor_id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
+
+            if ($gatepasses->isEmpty()) {
+                throw new \Exception('No pending gatepasses found for this vendor.');
+            }
+
+            $lastInvoice = Purchase::latest('id')->value('invoice_no');
+            $nextInvoice = $lastInvoice
+                ? 'PUR-' . str_pad(((int) preg_replace('/[^0-9]/', '', $lastInvoice)) + 1, 3, '0', STR_PAD_LEFT)
+                : 'PUR-001';
+
+            $gpNumbers = $gatepasses->map(fn ($g) => $g->gatepass_no ?? ('GP-' . str_pad($g->id, 4, '0', STR_PAD_LEFT)))->implode(', ');
+
+            $purchase = Purchase::create([
+                'branch_id' => $gatepasses->first()->branch_id ?? 1,
+                'warehouse_id' => $gatepasses->first()->warehouse_id ?? 1,
+                'vendor_id' => $request->vendor_id,
+                'purchase_date' => $request->purchase_date,
+                'invoice_no' => $nextInvoice,
+                'note' => 'Consolidated Gatepasses: ' . $gpNumbers . ($request->note ? ' | ' . $request->note : ''),
+                'subtotal' => 0,
+                'discount' => (float) ($request->discount ?? 0),
+                'extra_cost' => (float) ($request->extra_cost ?? 0),
+                'net_amount' => 0,
+                'paid_amount' => 0,
+                'due_amount' => 0,
+                'status_purchase' => 'approved',
+            ]);
+
+            $subtotal = 0;
+            $pids = $request->input('product_id', []);
+            $colors = $request->input('color', []);
+            $qtys = $request->input('qty', []);
+            $prices = $request->input('price', []);
+            $itemDiscounts = $request->input('item_discount', []);
+
+            foreach ($pids as $i => $pid) {
+                $q = (float) ($qtys[$i] ?? 0);
+                $p = (float) ($prices[$i] ?? 0);
+                $d = (float) ($itemDiscounts[$i] ?? 0);
+                if (!$pid || $q <= 0) continue;
+
+                $lineTotal = max(0, ($q * $p) - $d);
+                $subtotal += $lineTotal;
+
+                PurchaseItem::create([
+                    'purchase_id' => $purchase->id,
+                    'product_id' => $pid,
+                    'color' => $colors[$i] ?? null,
+                    'unit' => 'pieces',
+                    'price' => $p,
+                    'item_discount' => $d,
+                    'qty' => $q,
+                    'line_total' => $lineTotal,
+                    'size_mode' => 'by_size',
+                ]);
+            }
+
+            $netAmount = max(0, $subtotal - $purchase->discount + $purchase->extra_cost);
+            $paidAmount = (float) ($request->paid_amount ?? 0);
+            $dueAmount = max(0, $netAmount - $paidAmount);
+
+            $purchase->update([
+                'subtotal' => $subtotal,
+                'net_amount' => $netAmount,
+                'paid_amount' => $paidAmount,
+                'due_amount' => $dueAmount,
+            ]);
+
+            // Link selected gatepasses (stock already added on gatepass, so NO warehouse_stocks increment here!)
+            Inwardgatepass::whereIn('id', $gatepasses->pluck('id'))->update([
+                'status' => 'linked',
+                'purchase_id' => $purchase->id,
+            ]);
+
+            // Post Accounting & Vendor Ledger
+            $balanceService = app(\App\Services\BalanceService::class);
+            $journalService = app(\App\Services\JournalEntryService::class);
+            $apId = $balanceService->getAccountsPayableId();
+            $invId = $balanceService->getInventoryId();
+            $date = $request->purchase_date;
+
+            if ($netAmount > 0) {
+                $journalService->recordEntry($purchase, $invId, $netAmount, 0, "Purchase #{$purchase->invoice_no} (Gatepasses: {$gpNumbers})", $date);
+                $journalService->recordEntry($purchase, $apId, 0, $netAmount, "Payable for Purchase #{$purchase->invoice_no}", $date, Vendor::class, $request->vendor_id);
+            }
+
+            if ($paidAmount > 0 && $request->filled('payment_account_id')) {
+                $journalService->recordEntry($purchase, $apId, $paidAmount, 0, "Payment for Purchase #{$purchase->invoice_no}", $date, Vendor::class, $request->vendor_id);
+                $journalService->recordEntry($purchase, $request->payment_account_id, 0, $paidAmount, "Cash/Bank Payment for Purchase #{$purchase->invoice_no}", $date);
+            }
+
+            $latestLedger = VendorLedger::where('vendor_id', $request->vendor_id)->latest('id')->first();
+            $prevBal = $latestLedger ? (float) $latestLedger->closing_balance : (float) (Vendor::find($request->vendor_id)->opening_balance ?? 0);
+            VendorLedger::create([
+                'vendor_id' => $request->vendor_id,
+                'admin_or_user_id' => auth()->id() ?? 1,
+                'previous_balance' => $prevBal,
+                'opening_balance' => 0,
+                'closing_balance' => $prevBal + $netAmount - $paidAmount,
+            ]);
+
+            return $purchase;
+        });
+
+        return redirect()->route('purchase.invoice', $purchase->id)->with('success', 'Consolidated Purchase Invoice created successfully!');
+    }
 }
