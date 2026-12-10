@@ -174,6 +174,19 @@ class ReportingController extends Controller
                 if ($dateTo)   $purchasesQuery->whereDate('pur.created_at', '<=', $dateTo);
                 $purchasesList = $purchasesQuery->select('pi.qty as total_pieces', 'pi.line_total', 'pi.color')->get();
 
+                // Fetch pending inward gatepass items (not yet billed)
+                $inwardQuery = DB::table('inward_gatepass_items as igi')
+                    ->join('inward_gatepasses as ig', 'ig.id', '=', 'igi.inward_gatepass_id')
+                    ->where('igi.product_id', $product->id)
+                    ->where('ig.status', 'pending');
+                if ($warehouseId && $warehouseId !== 'all') {
+                    $inwardQuery->where('ig.warehouse_id', $warehouseId);
+                }
+                if ($dateFrom) $inwardQuery->whereDate('ig.gatepass_date', '>=', $dateFrom);
+                if ($dateTo)   $inwardQuery->whereDate('ig.gatepass_date', '<=', $dateTo);
+                $inwardList = $inwardQuery->select('igi.qty as total_pieces', DB::raw('0 as line_total'), 'igi.color')->get();
+                $purchasesList = $purchasesList->merge($inwardList);
+
                 // Fetch all purchase returns
                 $pReturnsQuery = DB::table('purchase_return_items as pri')->where('pri.product_id', $product->id);
                 if ($dateFrom) $pReturnsQuery->whereDate('pri.created_at', '>=', $dateFrom);

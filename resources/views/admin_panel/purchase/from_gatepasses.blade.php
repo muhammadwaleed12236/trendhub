@@ -19,7 +19,7 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label fw-bold">Vendor <span class="text-danger">*</span></label>
-                                <select name="vendor_id" id="gpVendorSelect" class="form-select" required>
+                                <select name="vendor_id" id="gpVendorSelect" class="form-control" required>
                                     <option value="">-- Select Vendor --</option>
                                     @foreach($vendors as $v)
                                         <option value="{{ $v->id }}">{{ $v->name }}</option>
@@ -93,7 +93,7 @@
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label fw-bold">Payment Account</label>
-                                <select name="payment_account_id" class="form-select">
+                                <select name="payment_account_id" class="form-control">
                                     <option value="">-- None --</option>
                                     @foreach($accounts as $acc)
                                         <option value="{{ $acc->id }}">{{ $acc->title }}</option>
@@ -157,7 +157,7 @@ $(document).ready(function() {
         loadedGatepasses.forEach(function(gp) {
             if (!selectedIds.includes(gp.id)) return;
             gp.items.forEach(function(item) {
-                let safeColor = $('<div>').text(item.color || '').html();
+                let safeColor = $('<div>').text(item.color || '').html().replace(/"/g, '&quot;');
                 $tbody.append(`
                     <tr>
                         <td>

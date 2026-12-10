@@ -112,10 +112,12 @@ class InwardgatepassController extends Controller
 
             if (!$matched) {
                 $matched = [
-                    'name' => trim($product->item_name . ' ' . $sizeVal . ' ' . $colorVal),
+                    'name' => trim($product->item_name),
                     'size' => $sizeVal ?: '-',
                     'color' => $colorVal ?: '-',
                     'stock' => 0,
+                    'initial_stock' => 0,
+                    'orig_initial_stock' => 0,
                     'sale_price' => (string) ($product->sale_price_per_piece ?? 0),
                     'wholesale_price' => (string) ($product->wholesale_price ?? 0),
                     'weight_per_piece' => '0',
@@ -143,6 +145,13 @@ class InwardgatepassController extends Controller
 
         $product->color = json_encode($existingVariants);
         $product->save();
+        $product->load('brand');
+
+        $brandName = $product->brand->name ?? '';
+        foreach ($addedRows as &$row) {
+            $row['brand'] = $brandName;
+        }
+        unset($row);
 
         return response()->json([
             'success' => true,
@@ -219,6 +228,7 @@ class InwardgatepassController extends Controller
 
                 // stocks upsert
                 $this->upsertStocks($pid, +$q, (int) $request->branch_id, (int) $request->warehouse_id);
+                $this->syncProductStock($pid, +$q, $col);
             }
 
             if (! empty($movementRows)) {
@@ -417,14 +427,66 @@ class InwardgatepassController extends Controller
 
         if ($stock) {
             $stock->quantity += $qtyDelta;
+            $stock->total_pieces = (float) ($stock->total_pieces ?? 0) + $qtyDelta;
             $stock->save();
         } else {
             \App\Models\WarehouseStock::create([
                 'warehouse_id' => $warehouseId,
                 'product_id' => $productId,
                 'quantity' => $qtyDelta,
+                'total_pieces' => $qtyDelta,
                 'price' => 0,
             ]);
         }
+    }
+
+    private function syncProductStock(int $productId, float $qtyDelta, ?string $color = null): void
+    {
+        $product = Product::lockForUpdate()->find($productId);
+        if (! $product) {
+            return;
+        }
+
+        $product->total_stock_qty = (float) ($product->total_stock_qty ?? 0) + $qtyDelta;
+
+        if (! empty($product->color)) {
+            $variants = json_decode($product->color, true);
+            if (is_array($variants) && count($variants) > 0 && isset($variants[0]['name'])) {
+                $decodedCol = is_string($color) ? json_decode($color, true) : null;
+                $needle = strtolower(trim((string) $color));
+                $targetName = is_array($decodedCol) ? strtolower(trim((string) ($decodedCol['name'] ?? ''))) : '';
+                $targetSize = is_array($decodedCol) ? strtolower(trim((string) ($decodedCol['size'] ?? ''))) : '';
+                $targetColor = is_array($decodedCol) ? strtolower(trim((string) ($decodedCol['color'] ?? ''))) : '';
+
+                foreach ($variants as &$v) {
+                    $vName = strtolower(trim((string) ($v['name'] ?? '')));
+                    $vSize = strtolower(trim((string) ($v['size'] ?? '')));
+                    $vColor = strtolower(trim((string) ($v['color'] ?? '')));
+
+                    $matched = false;
+                    if (is_array($decodedCol)) {
+                        if ($targetName !== '' && $vName === $targetName) {
+                            $matched = true;
+                        } elseif ($targetSize !== '' && $targetColor !== '' && $vSize === $targetSize && $vColor === $targetColor) {
+                            $matched = true;
+                        }
+                    } elseif ($needle !== '' && ($vName === $needle || $vColor === $needle)) {
+                        $matched = true;
+                    }
+
+                    if ($matched) {
+                        if (! isset($v['orig_initial_stock']) && ! isset($v['initial_stock'])) {
+                            $v['orig_initial_stock'] = (float) ($v['stock'] ?? 0);
+                        }
+                        $v['stock'] = (float) ($v['stock'] ?? 0) + $qtyDelta;
+                        break;
+                    }
+                }
+                unset($v);
+                $product->color = json_encode($variants);
+            }
+        }
+
+        $product->save();
     }
 }

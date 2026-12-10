@@ -67,6 +67,26 @@
                                         </thead>
                                         <tbody id="gatepassItems">
                                             @foreach($gatepass->items as $item)
+                                            @php
+                                                $prod = $item->product;
+                                                $defaultPrice = (float) ($prod->purchase_price_per_piece ?? $prod->purchase_price_per_m2 ?? 0);
+                                                if ($prod && !empty($prod->color)) {
+                                                    $variants = json_decode($prod->color, true);
+                                                    if (is_array($variants)) {
+                                                        $needle = strtolower(trim((string) ($item->color ?? '')));
+                                                        foreach ($variants as $v) {
+                                                            $vName = strtolower(trim((string) ($v['name'] ?? '')));
+                                                            $vColor = strtolower(trim((string) ($v['color'] ?? '')));
+                                                            if ($needle !== '' && ($vName === $needle || $vColor === $needle)) {
+                                                                if (isset($v['purchase_price']) && (float) $v['purchase_price'] > 0) {
+                                                                    $defaultPrice = (float) $v['purchase_price'];
+                                                                }
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            @endphp
                                             <tr>
                                                 <td>
                                                     <input type="text" class="form-control" value="{{ $item->product->item_name ?? '-' }}" readonly>
@@ -79,7 +99,7 @@
                                                     <input type="number" name="qty[]" class="form-control qty" min="1" value="{{ $item->qty }}" readonly>
                                                 </td>
                                                 <td>
-                                                    <input type="number" name="price[{{ $item->id }}]" class="form-control price" value="{{ old('price.' . $item->id, 0) }}" min="0" step="0.01">
+                                                    <input type="number" name="price[{{ $item->id }}]" class="form-control price" value="{{ old('price.' . $item->id, $defaultPrice) }}" min="0" step="0.01">
                                                 </td>
                                                 <td>
                                                     <input type="number" name="item_discount[{{ $item->id }}]" class="form-control item_discount" value="{{ old('item_discount.' . $item->id, 0) }}" min="0" step="0.01">

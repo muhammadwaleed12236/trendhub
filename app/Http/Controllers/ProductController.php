@@ -200,6 +200,15 @@ class ProductController extends Controller
                     ->select('pi.qty as total_pieces', 'pi.color')
                     ->get();
 
+                // Fetch pending inward gatepass items (not yet billed)
+                $inwardList = DB::table('inward_gatepass_items as igi')
+                    ->join('inward_gatepasses as ig', 'ig.id', '=', 'igi.inward_gatepass_id')
+                    ->where('igi.product_id', $p->id)
+                    ->where('ig.status', 'pending')
+                    ->select('igi.qty as total_pieces', 'igi.color')
+                    ->get();
+                $purchasesList = $purchasesList->merge($inwardList);
+
                 // Fetch all purchase returns
                 $purchaseReturnsList = DB::table('purchase_return_items as pri')
                     ->where('pri.product_id', $p->id)
@@ -220,7 +229,7 @@ class ProductController extends Controller
                     $color = (isset($v['color']) && $v['color'] !== '-') ? " ({$v['color']})" : '';
                     $vName = ($v['name'] ?? $p->item_name) . $size . $color;
                     
-                    $initial = (float) ($v['stock'] ?? 0);
+                    $initial = (float) ($v['orig_initial_stock'] ?? $v['initial_stock'] ?? $v['stock'] ?? 0);
                     $vBalance = 0;
 
                     if (isset($v['conv_factor']) && $p->size_mode === 'by_kg') {
@@ -597,7 +606,7 @@ class ProductController extends Controller
                     ->get();
 
                 foreach ($variants as &$v) {
-                    $initial = (float) ($v['stock'] ?? 0);
+                    $initial = (float) ($v['orig_initial_stock'] ?? $v['initial_stock'] ?? $v['stock'] ?? 0);
 
                     if (isset($v['conv_factor']) && $product->size_mode === 'by_kg') {
                         $factor = (float) $v['conv_factor'];

@@ -695,6 +695,10 @@
                     <!-- BILL SUMMARY -->
                     <div class="pos-cart-summary">
                         <div class="summary-row">
+                            <span>Total Qty:</span>
+                            <span id="summaryTotalQty">0</span>
+                        </div>
+                        <div class="summary-row">
                             <span>Subtotal:</span>
                             <span id="summarySubtotal">Rs 0.00</span>
                         </div>
@@ -1831,6 +1835,7 @@
 
         function updateBillSummary() {
             let subtotal = 0;
+            let totalQty = 0;
             let totalReturn = 0;
             let itemDiscountsSum = 0;
             
@@ -1839,9 +1844,12 @@
                     totalReturn += item.qty * item.price;
                 } else {
                     subtotal += item.qty * item.price;
+                    totalQty += parseFloat(item.qty) || 0;
                     itemDiscountsSum += parseFloat(item.discount) || 0;
                 }
             });
+
+            $('#summaryTotalQty').text(Number.isInteger(totalQty) ? totalQty : totalQty.toFixed(2));
             
             let typedDiscount = parseFloat($('#summaryDiscount').val()) || 0;
             

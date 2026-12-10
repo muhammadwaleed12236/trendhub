@@ -113,7 +113,7 @@ class POSController extends Controller
                     $color = (isset($v['color']) && $v['color'] !== '-') ? " ({$v['color']})" : '';
                     $vName = ($v['name'] ?? $p->item_name) . $size . $color;
                     
-                    $initial = (float) ($v['stock'] ?? 0);
+                    $initial = (float) ($v['orig_initial_stock'] ?? $v['initial_stock'] ?? $v['stock'] ?? 0);
 
                     // Calculate Purchased variant qty (+ pending inward gatepasses)
                     $purchased = 0;

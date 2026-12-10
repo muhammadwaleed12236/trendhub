@@ -307,7 +307,16 @@
                     </div>
                     <div class="card-body p-4">
                         <div class="row align-items-center">
-                            <div class="col-md-5">
+                            <div class="col-md-3">
+                                <div class="form-group mb-md-0">
+                                    <label class="fw-bold text-dark">Freight / Extra Cost</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light fw-bold text-muted border-end-0">Rs</span>
+                                        <input type="number" step="0.01" min="0" class="form-control form-control-lg fw-bold border-start-0" name="extra_cost" id="extra_cost" placeholder="0.00" value="0">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
                                 <div class="form-group mb-md-0">
                                     <label class="fw-bold text-dark">Payment Account</label>
                                     <select class="form-select select2" name="payment_account_id" id="payment_account_id" style="width: 100%;">
@@ -318,7 +327,7 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="col-md-5">
+                            <div class="col-md-3">
                                 <div class="form-group mb-md-0">
                                     <label class="fw-bold text-dark">Amount Paid Now</label>
                                     <div class="input-group">
@@ -615,6 +624,9 @@ $(document).ready(function() {
             purchaseTotal += lineTotal;
         });
 
+        var extraCost = parseFloat($('#extra_cost').val()) || 0;
+        purchaseTotal += extraCost;
+
         $('#displayTotalQty').text(Number.isInteger(totalQty) ? totalQty : totalQty.toFixed(2));
         $('#displayPurchaseTotal').text(purchaseTotal.toFixed(2));
 
@@ -672,7 +684,7 @@ $(document).ready(function() {
         updateSummary();
     });
 
-    $(document).on('input change', '#opening_balance, #payment_amount, .calc-qty, .calc-pprice', function() {
+    $(document).on('input change', '#opening_balance, #extra_cost, #payment_amount, .calc-qty, .calc-pprice', function() {
         updateSummary();
     });
 

@@ -243,6 +243,7 @@ class PurchaseController extends Controller
                 'base_product_name' => 'required|string',
                 'payment_account_id' => 'nullable|exists:accounts,id',
                 'payment_amount' => 'nullable|numeric|min:0',
+                'extra_cost' => 'nullable|numeric|min:0',
                 
                 'variant_size' => 'required|array|min:1',
                 'variant_color' => 'required|array|min:1',
@@ -316,7 +317,7 @@ class PurchaseController extends Controller
                 'note' => 'Quick Purchase: ' . $validated['base_product_name'],
                 'subtotal' => 0,
                 'discount' => 0,
-                'extra_cost' => 0,
+                'extra_cost' => (float) ($validated['extra_cost'] ?? 0),
                 'net_amount' => 0,
                 'paid_amount' => 0,
                 'due_amount' => 0,
@@ -456,10 +457,14 @@ class PurchaseController extends Controller
                 $subtotal += $lineTotal;
             }
 
+            $extraCost = (float) ($validated['extra_cost'] ?? 0);
+            $netAmount = $subtotal + $extraCost;
+
             $purchase->update([
                 'subtotal' => $subtotal,
-                'net_amount' => $subtotal,
-                'due_amount' => $subtotal,
+                'extra_cost' => $extraCost,
+                'net_amount' => $netAmount,
+                'due_amount' => $netAmount,
             ]);
 
             // 4. Approve (Stock + Ledgers)
@@ -776,7 +781,7 @@ class PurchaseController extends Controller
                 'note' => $validated['note'] ?? null,
                 'subtotal' => 0,
                 'discount' => 0,
-                'extra_cost' => 0,
+                'extra_cost' => (float) ($validated['extra_cost'] ?? 0),
                 'net_amount' => 0,
                 'paid_amount' => 0,
                 'due_amount' => 0,
@@ -1554,23 +1559,64 @@ class PurchaseController extends Controller
 
         $previousBalance = 0;
         if ($purchase->vendor_id) {
-            $voucher = \App\Models\VoucherMaster::where('remarks', "Purchase Voucher #{$purchase->invoice_no}")
-                ->orderByRaw("ABS(TIMESTAMPDIFF(SECOND, created_at, '{$purchase->created_at}'))")
-                ->first();
-            $journalEntry = null;
-            if ($voucher) {
-                $journalEntry = \App\Models\JournalEntry::where('source_type', \App\Models\VoucherMaster::class)
-                    ->where('source_id', $voucher->id)
-                    ->where('party_type', \App\Models\Vendor::class)
-                    ->where('party_id', $purchase->vendor_id)
-                    ->first();
-            }
+            $voucherIds = \App\Models\VoucherMaster::where(function ($q) use ($purchase) {
+                $q->where('remarks', 'like', "%#{$purchase->invoice_no}")
+                  ->orWhere('remarks', 'like', "%#{$purchase->invoice_no} %");
+            })->pluck('id');
 
-            if ($journalEntry) {
+            $minJournalId = \App\Models\JournalEntry::where('party_type', \App\Models\Vendor::class)
+                ->where('party_id', $purchase->vendor_id)
+                ->where(function ($q) use ($voucherIds, $purchase) {
+                    if ($voucherIds->isNotEmpty()) {
+                        $q->where(function ($q2) use ($voucherIds) {
+                            $q2->where('source_type', \App\Models\VoucherMaster::class)
+                               ->whereIn('source_id', $voucherIds);
+                        })->orWhere(function ($q2) use ($purchase) {
+                            $q2->where('source_type', Purchase::class)
+                               ->where('source_id', $purchase->id);
+                        });
+                    } else {
+                        $q->where('source_type', Purchase::class)
+                          ->where('source_id', $purchase->id);
+                    }
+                })
+                ->min('id');
+
+            if ($minJournalId) {
+                $apId = $balanceService->getAccountsPayableId();
                 $previousBalance = \App\Models\JournalEntry::where('party_type', \App\Models\Vendor::class)
                     ->where('party_id', $purchase->vendor_id)
-                    ->where('id', '<', $journalEntry->id)
+                    ->where('id', '<', $minJournalId)
                     ->sum(\Illuminate\Support\Facades\DB::raw('credit - debit'));
+
+                $unpostedPrevPurchases = Purchase::where('vendor_id', $purchase->vendor_id)
+                    ->where('id', '<', $purchase->id)
+                    ->whereNotExists(function ($q) use ($purchase, $apId) {
+                        $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                            ->from('journal_entries as je')
+                            ->whereColumn('je.source_id', 'purchases.id')
+                            ->where('je.source_type', Purchase::class)
+                            ->where('je.party_type', \App\Models\Vendor::class)
+                            ->where('je.party_id', $purchase->vendor_id)
+                            ->where('je.account_id', $apId)
+                            ->where('je.credit', '>', 0);
+                    })
+                    ->whereNotExists(function ($q) use ($purchase, $apId) {
+                        $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                            ->from('voucher_masters as vm')
+                            ->join('journal_entries as je', function ($j) {
+                                $j->on('je.source_id', '=', 'vm.id')
+                                    ->where('je.source_type', '=', \App\Models\VoucherMaster::class);
+                            })
+                            ->whereRaw("vm.remarks = CONCAT('Purchase Voucher #', purchases.invoice_no)")
+                            ->where('je.party_type', \App\Models\Vendor::class)
+                            ->where('je.party_id', $purchase->vendor_id)
+                            ->where('je.account_id', $apId)
+                            ->where('je.credit', '>', 0);
+                    })
+                    ->sum('net_amount');
+
+                $previousBalance = (float) $previousBalance + (float) $unpostedPrevPurchases;
             } else {
                 $previousBalance = $balanceService->getVendorBalanceBeforeDate($purchase->vendor_id, $purchase->created_at->format('Y-m-d H:i:s'));
             }
@@ -1587,23 +1633,64 @@ class PurchaseController extends Controller
         $balanceService = app(\App\Services\BalanceService::class);
         $previousBalance = 0;
         if ($purchase->vendor_id) {
-            $voucher = \App\Models\VoucherMaster::where('remarks', "Purchase Voucher #{$purchase->invoice_no}")
-                ->orderByRaw("ABS(TIMESTAMPDIFF(SECOND, created_at, '{$purchase->created_at}'))")
-                ->first();
-            $journalEntry = null;
-            if ($voucher) {
-                $journalEntry = \App\Models\JournalEntry::where('source_type', \App\Models\VoucherMaster::class)
-                    ->where('source_id', $voucher->id)
-                    ->where('party_type', \App\Models\Vendor::class)
-                    ->where('party_id', $purchase->vendor_id)
-                    ->first();
-            }
+            $voucherIds = \App\Models\VoucherMaster::where(function ($q) use ($purchase) {
+                $q->where('remarks', 'like', "%#{$purchase->invoice_no}")
+                  ->orWhere('remarks', 'like', "%#{$purchase->invoice_no} %");
+            })->pluck('id');
 
-            if ($journalEntry) {
+            $minJournalId = \App\Models\JournalEntry::where('party_type', \App\Models\Vendor::class)
+                ->where('party_id', $purchase->vendor_id)
+                ->where(function ($q) use ($voucherIds, $purchase) {
+                    if ($voucherIds->isNotEmpty()) {
+                        $q->where(function ($q2) use ($voucherIds) {
+                            $q2->where('source_type', \App\Models\VoucherMaster::class)
+                               ->whereIn('source_id', $voucherIds);
+                        })->orWhere(function ($q2) use ($purchase) {
+                            $q2->where('source_type', Purchase::class)
+                               ->where('source_id', $purchase->id);
+                        });
+                    } else {
+                        $q->where('source_type', Purchase::class)
+                          ->where('source_id', $purchase->id);
+                    }
+                })
+                ->min('id');
+
+            if ($minJournalId) {
+                $apId = $balanceService->getAccountsPayableId();
                 $previousBalance = \App\Models\JournalEntry::where('party_type', \App\Models\Vendor::class)
                     ->where('party_id', $purchase->vendor_id)
-                    ->where('id', '<', $journalEntry->id)
+                    ->where('id', '<', $minJournalId)
                     ->sum(\Illuminate\Support\Facades\DB::raw('credit - debit'));
+
+                $unpostedPrevPurchases = Purchase::where('vendor_id', $purchase->vendor_id)
+                    ->where('id', '<', $purchase->id)
+                    ->whereNotExists(function ($q) use ($purchase, $apId) {
+                        $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                            ->from('journal_entries as je')
+                            ->whereColumn('je.source_id', 'purchases.id')
+                            ->where('je.source_type', Purchase::class)
+                            ->where('je.party_type', \App\Models\Vendor::class)
+                            ->where('je.party_id', $purchase->vendor_id)
+                            ->where('je.account_id', $apId)
+                            ->where('je.credit', '>', 0);
+                    })
+                    ->whereNotExists(function ($q) use ($purchase, $apId) {
+                        $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                            ->from('voucher_masters as vm')
+                            ->join('journal_entries as je', function ($j) {
+                                $j->on('je.source_id', '=', 'vm.id')
+                                    ->where('je.source_type', '=', \App\Models\VoucherMaster::class);
+                            })
+                            ->whereRaw("vm.remarks = CONCAT('Purchase Voucher #', purchases.invoice_no)")
+                            ->where('je.party_type', \App\Models\Vendor::class)
+                            ->where('je.party_id', $purchase->vendor_id)
+                            ->where('je.account_id', $apId)
+                            ->where('je.credit', '>', 0);
+                    })
+                    ->sum('net_amount');
+
+                $previousBalance = (float) $previousBalance + (float) $unpostedPrevPurchases;
             } else {
                 $previousBalance = $balanceService->getVendorBalanceBeforeDate($purchase->vendor_id, $purchase->created_at->format('Y-m-d H:i:s'));
             }
@@ -2022,8 +2109,8 @@ class PurchaseController extends Controller
     public function createFromGatepasses()
     {
         $vendors = Vendor::orderBy('name')->get();
-        $cashAndBankHeads = AccountHead::whereIn('name', ['Cash', 'Bank'])->pluck('id');
-        $accounts = Account::whereIn('head_id', $cashAndBankHeads)->where('status', 1)->orderBy('title')->get();
+        $cashAndBankHeads = \App\Models\AccountHead::whereIn('name', ['Cash', 'Bank'])->pluck('id');
+        $accounts = \App\Models\Account::whereIn('head_id', $cashAndBankHeads)->where('status', 1)->orderBy('title')->get();
         return view('admin_panel.purchase.from_gatepasses', compact('vendors', 'accounts'));
     }
 
@@ -2167,16 +2254,18 @@ class PurchaseController extends Controller
             $balanceService = app(\App\Services\BalanceService::class);
             $journalService = app(\App\Services\JournalEntryService::class);
             $apId = $balanceService->getAccountsPayableId();
-            $invId = $balanceService->getInventoryId();
+            $invId = $balanceService->getPurchaseExpenseId();
             $date = $request->purchase_date;
+
+            $vendor = Vendor::find($request->vendor_id);
 
             if ($netAmount > 0) {
                 $journalService->recordEntry($purchase, $invId, $netAmount, 0, "Purchase #{$purchase->invoice_no} (Gatepasses: {$gpNumbers})", $date);
-                $journalService->recordEntry($purchase, $apId, 0, $netAmount, "Payable for Purchase #{$purchase->invoice_no}", $date, Vendor::class, $request->vendor_id);
+                $journalService->recordEntry($purchase, $apId, 0, $netAmount, "Payable for Purchase #{$purchase->invoice_no}", $date);
             }
 
             if ($paidAmount > 0 && $request->filled('payment_account_id')) {
-                $journalService->recordEntry($purchase, $apId, $paidAmount, 0, "Payment for Purchase #{$purchase->invoice_no}", $date, Vendor::class, $request->vendor_id);
+                $journalService->recordEntry($purchase, $apId, $paidAmount, 0, "Payment for Purchase #{$purchase->invoice_no}", $date, $vendor);
                 $journalService->recordEntry($purchase, $request->payment_account_id, 0, $paidAmount, "Cash/Bank Payment for Purchase #{$purchase->invoice_no}", $date);
             }
 

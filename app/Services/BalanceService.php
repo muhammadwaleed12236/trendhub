@@ -113,7 +113,33 @@ class BalanceService
             ->selectRaw('COALESCE(SUM(credit) - SUM(debit), 0) as balance')
             ->value('balance') ?? 0;
 
-        return (float) $balance;
+        $unpostedPurchases = \App\Models\Purchase::where('vendor_id', $vendorId)
+            ->whereNotExists(function ($q) use ($vendorId, $apId) {
+                $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                    ->from('journal_entries as je')
+                    ->whereColumn('je.source_id', 'purchases.id')
+                    ->where('je.source_type', \App\Models\Purchase::class)
+                    ->where('je.party_type', \App\Models\Vendor::class)
+                    ->where('je.party_id', $vendorId)
+                    ->where('je.account_id', $apId)
+                    ->where('je.credit', '>', 0);
+            })
+            ->whereNotExists(function ($q) use ($vendorId, $apId) {
+                $q->select(\Illuminate\Support\Facades\DB::raw(1))
+                    ->from('voucher_masters as vm')
+                    ->join('journal_entries as je', function ($j) {
+                        $j->on('je.source_id', '=', 'vm.id')
+                            ->where('je.source_type', '=', \App\Models\VoucherMaster::class);
+                    })
+                    ->whereRaw("vm.remarks = CONCAT('Purchase Voucher #', purchases.invoice_no)")
+                    ->where('je.party_type', \App\Models\Vendor::class)
+                    ->where('je.party_id', $vendorId)
+                    ->where('je.account_id', $apId)
+                    ->where('je.credit', '>', 0);
+            })
+            ->sum('net_amount');
+
+        return (float) $balance + (float) $unpostedPurchases;
     }
 
     /**
