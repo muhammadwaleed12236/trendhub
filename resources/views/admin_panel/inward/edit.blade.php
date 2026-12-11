@@ -59,33 +59,15 @@
                                 @method('PUT')
 
                                 <!-- Top fields -->
+                                <input type="hidden" name="branch_id" value="{{ $gatepass->branch_id }}">
+                                <input type="hidden" name="warehouse_id" value="{{ $gatepass->warehouse_id }}">
                                 <div class="row g-3 mb-4">
                                     <div class="col-md-3">
                                         <label>Date</label>
                                         <input type="date" name="gatepass_date" class="form-control"
                                             value="{{ old('gatepass_date',$gatepass->gatepass_date) }}">
                                     </div>
-                                    <div class="col-md-3">
-                                        <label>Branch</label>
-                                        <select name="branch_id" class="form-control select2">
-                                            @foreach ($branches as $item)
-                                                <option value="{{ $item->id }}" {{ $gatepass->branch_id==$item->id ? 'selected' : '' }}>
-                                                    {{ $item->name }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label>Warehouse</label>
-                                        <select name="warehouse_id" class="form-control select2">
-                                            @foreach ($warehouses as $item)
-                                                <option value="{{ $item->id }}" {{ $gatepass->warehouse_id==$item->id ? 'selected' : '' }}>
-                                                    {{ $item->warehouse_name }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-4">
                                         <label>Vendor</label>
                                         <select name="vendor_id" class="form-control select2">
                                             @foreach ($vendors as $item)
@@ -95,15 +77,7 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="col-md-3">
-                                        <label>Transport Name</label>
-                                        <input type="text" name="transport_name" class="form-control" value="{{ old('transport_name',$gatepass->transport_name) }}">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label>Bilty No</label>
-                                        <input type="text" name="bilty_no" class="form-control" value="{{ old('bilty_no',$gatepass->bilty_no) }}">
-                                    </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-5">
                                         <label>Note</label>
                                         <input type="text" name="note" class="form-control" value="{{ old('note',$gatepass->note) }}">
                                     </div>
@@ -116,6 +90,7 @@
                                             <tr class="text-center">
                                                 <th>Product</th>
                                                 <th>Item Code</th>
+                                                <th>Variant</th>
                                                 <th>Brand</th>
                                                 <th>Unit</th>
                                                 <th>Qty</th>
@@ -131,8 +106,26 @@
                                                     <ul class="searchResults list-group"></ul>
                                                 </td>
                                                 <td><input type="text" name="item_code[]" class="form-control" value="{{ $item->product->item_code }}" readonly></td>
+                                                @php
+                                                    $variantLabel = $item->color;
+                                                    if (!empty($item->color)) {
+                                                        $decodedColor = json_decode($item->color, true);
+                                                        if (is_array($decodedColor)) {
+                                                            $vSize = $decodedColor['size'] ?? '';
+                                                            $vCol = $decodedColor['color'] ?? '';
+                                                            $variantLabel = trim(($vSize !== '' && $vSize !== '-' ? $vSize : '') . ($vSize !== '' && $vCol !== '' ? ' | ' : '') . ($vCol !== '' && $vCol !== '-' ? $vCol : ''));
+                                                            if ($variantLabel === '') {
+                                                                $variantLabel = $decodedColor['name'] ?? '-';
+                                                            }
+                                                        }
+                                                    }
+                                                @endphp
+                                                <td>
+                                                    <input type="hidden" name="color[]" value="{{ $item->color }}">
+                                                    <input type="text" class="form-control" value="{{ $variantLabel ?: '-' }}" readonly>
+                                                </td>
                                                 <td><input type="text" name="brand[]" class="form-control" value="{{ $item->product->brand->name ?? '' }}" readonly></td>
-                                                <td><input type="text" name="unit[]" class="form-control" value="{{ $item->product->unit_id ?? '' }}" readonly></td>
+                                                <td><input type="text" name="unit[]" class="form-control" value="{{ $item->product->unit->name ?? 'Pcs' }}" readonly></td>
                                                 <td><input type="number" name="qty[]" class="form-control quantity" min="1" value="{{ $item->qty }}"></td>
                                                 <td><button type="button" class="btn btn-sm btn-danger remove-row">X</button></td>
                                             </tr>

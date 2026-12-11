@@ -306,12 +306,21 @@ class InwardgatepassController extends Controller
                 'transport_name' => $request->transport_name,
             ]);
 
-            // replace items
+            // replace items (preserve color per product/row)
+            $oldColors = $gatepass->items->pluck('color', 'product_id');
+            $colors = $request->input('color', []);
             InwardGatepassItem::where('inward_gatepass_id', $gatepass->id)->delete();
-            foreach ($newMap as $pid => $q) {
+            for ($i = 0; $i < count($pids); $i++) {
+                $pid = (int) ($pids[$i] ?? 0);
+                $q = (float) ($qtys[$i] ?? 0);
+                if (! $pid || $q <= 0) {
+                    continue;
+                }
+                $col = $colors[$i] ?? ($oldColors[$pid] ?? null);
                 InwardGatepassItem::create([
                     'inward_gatepass_id' => $gatepass->id,
                     'product_id' => $pid,
+                    'color' => $col,
                     'qty' => $q,
                 ]);
             }
@@ -346,6 +355,7 @@ class InwardgatepassController extends Controller
                 // stocks adjust on NEW branch/wh (simple approach).
                 // If branch/wh changed, you may also want to reverse old and add to new; for now we apply on new header.
                 $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), (int) $request->branch_id, (int) $request->warehouse_id);
+                $this->syncProductStock((int) $pid, ($type === 'in' ? +$qty : -$qty), $oldColors[$pid] ?? null);
             }
 
             if (! empty($movs)) {
