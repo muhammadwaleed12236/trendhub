@@ -400,7 +400,7 @@
                                 </td>
                                 <td><input type="text" class="form-control variant_label" readonly placeholder="-"></td>
                                 <td><input type="text" name="item_code[]" class="form-control" readonly></td>
-                                <td><input type="text" name="brand[]" class="form-control" value="${r.brand_name || ''}" readonly></td>
+                                <td><input type="text" name="brand[]" class="form-control" value="" readonly></td>
                                 <td><input type="text" name="unit[]" class="form-control" readonly></td>
                                 <td><input type="number" name="qty[]" class="form-control quantity text-end"
                                         min="1" value="1"></td>
@@ -523,9 +523,11 @@ $(document).ready(function () {
       <tr>
         <td class="searchWrap">
           <input type="hidden" name="product_id[]" class="product_id">
+          <input type="hidden" name="color[]" class="variant_color_json">
           <input type="text" class="form-control productSearch" placeholder="Search product by name/code" autocomplete="off">
           <div class="searchResults"></div>
         </td>
+        <td><input type="text" class="form-control variant_label" readonly placeholder="-"></td>
         <td><input type="text" name="item_code[]" class="form-control" readonly></td>
         <td><input type="text" name="brand[]" class="form-control" readonly></td>
         <td><input type="text" name="unit[]" class="form-control" readonly></td>
@@ -910,7 +912,7 @@ $(document).ready(function() {
                             </td>
                             <td><input type="text" class="form-control variant_label" value="${r.variant_label}" readonly></td>
                             <td><input type="text" name="item_code[]" class="form-control" value="${r.item_code || ''}" readonly></td>
-                            <td><input type="text" name="brand[]" class="form-control" value="${r.brand_name || ''}" readonly></td>
+                            <td><input type="text" name="brand[]" class="form-control" value="${r.brand_name || r.brand || ''}" readonly></td>
                             <td><input type="text" name="unit[]" class="form-control" value="Pcs" readonly></td>
                             <td><input type="number" name="qty[]" class="form-control quantity text-end" min="1" value="${r.qty}"></td>
                             <td class="text-center"><button type="button" class="btn btn-outline-danger btn-slim remove-row">X</button></td>
@@ -978,7 +980,7 @@ $(document).ready(function() {
                             </td>
                             <td><input type="text" class="form-control variant_label" value="${r.variant_label}" readonly></td>
                             <td><input type="text" name="item_code[]" class="form-control" value="${r.item_code || ''}" readonly></td>
-                            <td><input type="text" name="brand[]" class="form-control" value="${r.brand_name || ''}" readonly></td>
+                            <td><input type="text" name="brand[]" class="form-control" value="${r.brand_name || r.brand || ''}" readonly></td>
                             <td><input type="text" name="unit[]" class="form-control" value="Pcs" readonly></td>
                             <td><input type="number" name="qty[]" class="form-control quantity text-end" min="1" value="${r.qty}"></td>
                             <td class="text-center"><button type="button" class="btn btn-outline-danger btn-slim remove-row">X</button></td>
