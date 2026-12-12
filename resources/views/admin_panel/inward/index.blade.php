@@ -51,15 +51,15 @@
                                                         <a href="{{ route('InwardGatepass.show', $gp->id) }}"
                                                             class="btn btn-sm btn-info mb-1">View</a>
 
-                                                        @if ($gp->status == 'pending')
-                                                            @can('inward.gatepass.create')
+                                                        @can('purchase_from_gatepasses.create')
+                                                            @if ($gp->status == 'pending')
                                                                 <a href="{{ route('purchase.from_gatepasses') }}"
                                                                     class="btn btn-sm btn-info mb-1">Add Bill</a>
-                                                            @endcan
-                                                        @elseif($gp->status == 'linked')
-                                                            <a href="{{ route('purchase.invoice', $gp->purchase_id) }}"
-                                                                class="btn btn-sm btn-success mb-1">View Bill</a>
-                                                        @endif
+                                                            @elseif($gp->status == 'linked')
+                                                                <a href="{{ route('purchase.invoice', $gp->purchase_id) }}"
+                                                                    class="btn btn-sm btn-success mb-1">View Bill</a>
+                                                            @endif
+                                                        @endcan
 
                                                         @can('inward.gatepass.edit')
                                                             <a href="{{ route('InwardGatepass.edit', $gp->id) }}"

@@ -1074,11 +1074,11 @@
                                                                     class="fas fa-shopping-cart"></i> Purchase</a>
                                                         </li>
                                                     @endcan
-                                                    @canany(['purchases.create', 'purchase_from_gatepasses.create'])
+                                                    @can('purchase_from_gatepasses.create')
                                                         <li><a href="{{ route('purchase.from_gatepasses') }}"><i
                                                                     class="fas fa-file-invoice-dollar"></i> Purchase from Gatepasses</a>
                                                         </li>
-                                                    @endcanany
+                                                    @endcan
                                                     @can('inward.gatepass.view')
                                                         <li><a href="{{ route('InwardGatepass.home') }}"><i
                                                                     class="fas fa-truck-loading"></i> Inward Gatepasses</a>
