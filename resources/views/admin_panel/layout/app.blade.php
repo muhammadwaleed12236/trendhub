@@ -1061,7 +1061,7 @@
                                             </div>
                                         @endcanany
                                         <!-- Purchase & Inventory -->
-                                        @canany(['vendors.view', 'purchases.view', 'purchase_pos.create'])
+                                        @canany(['vendors.view', 'purchases.view', 'purchase_pos.create', 'purchase_from_gatepasses.create'])
                                             <div class="col-group col-md-3">
                                                 <p class="category-heading">Purchase & Inventory</p>
                                                 <ul class="submenu-item">
@@ -1074,11 +1074,11 @@
                                                                     class="fas fa-shopping-cart"></i> Purchase</a>
                                                         </li>
                                                     @endcan
-                                                    @can('purchases.create')
+                                                    @canany(['purchases.create', 'purchase_from_gatepasses.create'])
                                                         <li><a href="{{ route('purchase.from_gatepasses') }}"><i
                                                                     class="fas fa-file-invoice-dollar"></i> Purchase from Gatepasses</a>
                                                         </li>
-                                                    @endcan
+                                                    @endcanany
                                                     @can('inward.gatepass.view')
                                                         <li><a href="{{ route('InwardGatepass.home') }}"><i
                                                                     class="fas fa-truck-loading"></i> Inward Gatepasses</a>

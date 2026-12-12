@@ -15,8 +15,9 @@ class RoleController extends Controller
     {
         $roles = Role::orderBy('name',"ASC")->get();
         
-        // Ensure purchase_pos.create & stock.adjust permissions exist automatically (so no live migration is needed)
+        // Ensure purchase_pos.create, purchase_from_gatepasses.create & stock.adjust permissions exist automatically (so no live migration is needed)
         Permission::firstOrCreate(['name' => 'purchase_pos.create']);
+        Permission::firstOrCreate(['name' => 'purchase_from_gatepasses.create']);
         foreach (['stock.adjust.view', 'stock.adjust.create', 'stock.adjust.edit', 'stock.adjust.delete'] as $permName) {
             Permission::firstOrCreate(['name' => $permName]);
         }
