@@ -82,7 +82,7 @@ class SyncController extends Controller
 
         $isOnline = false;
         try {
-            $resp = Http::timeout(3)
+            $resp = Http::timeout(10)
                 ->withoutVerifying()
                 ->get($cloudUrl . '/api/settings');
             $isOnline = $resp->successful();
