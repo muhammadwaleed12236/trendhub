@@ -1142,6 +1142,16 @@ class SyncController extends Controller
             \Illuminate\Support\Facades\Log::warning('pullProducts: purchases pull skipped: ' . $t->getMessage());
         }
 
+        // 2b. Pull latest inward gatepasses from cloud
+        $pulledInwardCount = 0;
+        try {
+            $pullInwRes = $this->pullInwardGatepassesFromCloud($request);
+            $pullInwData = $pullInwRes->getData(true);
+            $pulledInwardCount = $pullInwData['pulled_count'] ?? 0;
+        } catch (\Throwable $t) {
+            \Illuminate\Support\Facades\Log::warning('pullProducts: inward gatepasses pull skipped: ' . $t->getMessage());
+        }
+
         try {
             $resp = Http::timeout(45)
                 ->withoutVerifying()
@@ -1524,6 +1534,136 @@ class SyncController extends Controller
     /**
      * Runs on the cloud server to export purchases created on cloud down to local.
      */
+    public function pullInwardGatepassesFromCloud(Request $request = null)
+    {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $localGatepasses = \App\Models\InwardGatepass::whereNotNull('gatepass_no')->pluck('gatepass_no')->toArray();
+
+        try {
+            $resp = Http::timeout(45)
+                ->withoutVerifying()
+                ->withHeaders(['X-Sync-Token' => $this->getSyncToken()])
+                ->post($cloudSyncUrl . '/api/pull-inward-gatepasses', [
+                    'exclude_gatepasses' => $localGatepasses,
+                    'limit' => 50,
+                ]);
+
+            if (!$resp->successful()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Failed to reach cloud inward gatepasses API. Status: ' . $resp->status()
+                ], 500);
+            }
+
+            $body = $resp->json();
+            $gatepasses = $body['inward_gatepasses'] ?? [];
+            $pulledCount = 0;
+
+            DB::beginTransaction();
+            foreach ($gatepasses as $gpData) {
+                $gpNo = $gpData['gatepass_no'] ?? null;
+                if (!$gpNo || \App\Models\InwardGatepass::where('gatepass_no', $gpNo)->exists()) {
+                    continue;
+                }
+
+                $vendorId = $gpData['vendor_id'] ?? null;
+                if (!empty($gpData['vendor_name'])) {
+                    $v = \App\Models\Vendor::where('name', $gpData['vendor_name'])->first();
+                    if ($v) $vendorId = $v->id;
+                }
+
+                $branchId = $gpData['branch_id'] ?? (\App\Models\Branch::first()->id ?? 1);
+                $warehouseId = $gpData['warehouse_id'] ?? (\App\Models\Warehouse::first()->id ?? 1);
+
+                $gp = \App\Models\InwardGatepass::create([
+                    'branch_id' => $branchId,
+                    'warehouse_id' => $warehouseId,
+                    'vendor_id' => $vendorId,
+                    'purchase_id' => null,
+                    'gatepass_date' => $gpData['gatepass_date'] ?? now()->toDateString(),
+                    'gatepass_no' => $gpNo,
+                    'remarks' => $gpData['remarks'] ?? 'Synced from Cloud',
+                    'status' => $gpData['status'] ?? 'pending',
+                    'created_by' => $gpData['created_by'] ?? 1,
+                ]);
+
+                foreach ($gpData['items'] ?? [] as $item) {
+                    $prod = null;
+                    if (!empty($item['product_code'])) {
+                        $prod = Product::where('item_code', $item['product_code'])->first();
+                    }
+                    if (!$prod && !empty($item['product_name'])) {
+                        $prod = Product::where('item_name', $item['product_name'])->first();
+                    }
+                    if (!$prod && !empty($item['product_id'])) {
+                        $prod = Product::find($item['product_id']);
+                    }
+
+                    if ($prod) {
+                        \App\Models\InwardGatepassItem::create([
+                            'inward_gatepass_id' => $gp->id,
+                            'product_id' => $prod->id,
+                            'qty' => $item['qty'] ?? 0,
+                        ]);
+                    }
+                }
+                $pulledCount++;
+            }
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'pulled_count' => $pulledCount,
+            ]);
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull inward gatepasses: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    public function exportInwardGatepasses(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $excludeGatepasses = $request->input('exclude_gatepasses', []);
+        $limit = min(100, max(1, (int) $request->input('limit', 50)));
+
+        $query = \App\Models\InwardGatepass::with(['vendor', 'items.product'])
+            ->orderBy('id', 'desc');
+
+        if (!empty($excludeGatepasses) && is_array($excludeGatepasses)) {
+            $query->whereNotIn('gatepass_no', $excludeGatepasses);
+        }
+
+        $gatepasses = $query->limit($limit)->get()->map(function ($gp) {
+            $data = $gp->toArray();
+            $data['vendor_name'] = $gp->vendor ? $gp->vendor->name : null;
+            $data['items'] = $gp->items->map(function ($item) {
+                $iData = $item->toArray();
+                $iData['product_code'] = $item->product ? $item->product->item_code : null;
+                $iData['product_name'] = $item->product ? $item->product->item_name : null;
+                return $iData;
+            })->toArray();
+            return $data;
+        })->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'count' => count($gatepasses),
+            'inward_gatepasses' => $gatepasses
+        ]);
+    }
+
     public function exportPurchases(Request $request)
     {
         $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
