@@ -236,8 +236,8 @@ class ReportingController extends Controller
 
                     // Initial Stock in Pieces (Use original initial stock if available to avoid double-counting returns/sales)
                     $origInit = $v['orig_initial_stock'] ?? $v['initial_stock'] ?? null;
-                    if (($origInit === null || (float) $origInit == 0) && count($purchasesList) === 0 && count($salesList) === 0) {
-                        $vRawStock = (string) ($v['stock'] ?? '0');
+                    if (count($purchasesList) === 0 && count($salesList) === 0 && count($returnsList) === 0 && count($purchaseReturnsList) === 0 && count($adjList) === 0) {
+                        $vRawStock = (string) ($v['stock'] ?? $origInit ?? '0');
                     } else {
                         $vRawStock = (string) ($origInit ?? $v['stock'] ?? '0');
                     }

@@ -1303,6 +1303,11 @@ class SyncController extends Controller
             if ($updated > 0) $msgParts[] = "{$updated} products updated";
             if ($created > 0) $msgParts[] = "{$created} new products created";
 
+            $inwardRes = $this->pullInwardGatepassesFromCloud($request);
+            $inwardData = $inwardRes->getData(true);
+            $pulledInwardCount = $inwardData['pulled_count'] ?? 0;
+            if ($pulledInwardCount > 0) $msgParts[] = "{$pulledInwardCount} inward gatepasses pulled";
+
             $msg = !empty($msgParts)
                 ? "Pull Complete: " . implode(', ', $msgParts) . "."
                 : "All local products and sales are already identical to cloud.";
