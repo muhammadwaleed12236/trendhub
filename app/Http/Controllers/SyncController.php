@@ -1617,6 +1617,7 @@ class SyncController extends Controller
                         \App\Models\InwardGatepassItem::create([
                             'inward_gatepass_id' => $gp->id,
                             'product_id' => $prod->id,
+                            'color' => $item['color'] ?? null,
                             'qty' => $item['qty'] ?? 0,
                         ]);
 
