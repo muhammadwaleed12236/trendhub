@@ -1609,6 +1609,15 @@ class SyncController extends Controller
                             'product_id' => $prod->id,
                             'qty' => $item['qty'] ?? 0,
                         ]);
+
+                        \App\Models\StockMovement::create([
+                            'product_id' => $prod->id,
+                            'type' => 'in',
+                            'qty' => $item['qty'] ?? 0,
+                            'ref_type' => 'INWARD',
+                            'ref_id' => $gp->id,
+                            'note' => 'Inward gatepass (Synced from Cloud)',
+                        ]);
                     }
                 }
                 $pulledCount++;
