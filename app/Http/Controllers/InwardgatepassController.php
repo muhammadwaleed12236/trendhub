@@ -181,7 +181,9 @@ class InwardgatepassController extends Controller
         ]);
 
         DB::transaction(function () use ($request) {
+            $nextGpNo = 'GP-' . str_pad((InwardGatepass::max('id') ?? 0) + 1, 4, '0', STR_PAD_LEFT);
             $gatepass = InwardGatepass::create([
+                'gatepass_no' => $nextGpNo,
                 'branch_id' => $request->branch_id,
                 'warehouse_id' => $request->warehouse_id,
                 'vendor_id' => $request->vendor_id,
