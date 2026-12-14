@@ -316,6 +316,9 @@ class SyncController extends Controller
         $pullProdResult = $this->pullProductsFromCloud($request);
         $pullProdData = $pullProdResult->getData(true);
 
+        $pullInwardResult = $this->pullInwardGatepassesFromCloud($request);
+        $pullInwardData = $pullInwardResult->getData(true);
+
         $syncedSales = $pushData['synced_sales'] ?? 0;
         $syncedReturns = $pushData['synced_sale_returns'] ?? 0;
         $syncedExchanges = $pushData['synced_sale_exchanges'] ?? 0;
@@ -323,6 +326,7 @@ class SyncController extends Controller
         $pulledReturns = $pullReturnsData['pulled_count'] ?? 0;
         $pulledExchanges = $pullExchangesData['pulled_count'] ?? 0;
         $updatedProds = $pullProdData['updated_count'] ?? 0;
+        $pulledInwards = $pullInwardData['pulled_count'] ?? 0;
 
         $msgParts = [];
         if ($syncedSales > 0) $msgParts[] = "{$syncedSales} sales pushed";
@@ -332,6 +336,7 @@ class SyncController extends Controller
         if ($pulledReturns > 0) $msgParts[] = "{$pulledReturns} returns pulled";
         if ($pulledExchanges > 0) $msgParts[] = "{$pulledExchanges} exchanges pulled";
         if ($updatedProds > 0) $msgParts[] = "{$updatedProds} products updated";
+        if ($pulledInwards > 0) $msgParts[] = "{$pulledInwards} inward gatepasses pulled";
 
         $finalMsg = !empty($msgParts)
             ? "Two-Way Sync: " . implode(', ', $msgParts) . "."
