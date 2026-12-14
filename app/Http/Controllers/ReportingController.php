@@ -235,7 +235,12 @@ class ReportingController extends Controller
                     }
 
                     // Initial Stock in Pieces (Use original initial stock if available to avoid double-counting returns/sales)
-                    $vRawStock = (string) ($v['orig_initial_stock'] ?? $v['initial_stock'] ?? $v['stock'] ?? '0');
+                    $origInit = $v['orig_initial_stock'] ?? $v['initial_stock'] ?? null;
+                    if (($origInit === null || (float) $origInit == 0) && count($purchasesList) === 0 && count($salesList) === 0) {
+                        $vRawStock = (string) ($v['stock'] ?? '0');
+                    } else {
+                        $vRawStock = (string) ($origInit ?? $v['stock'] ?? '0');
+                    }
                     if ($isCartonMode && $ppb > 1) {
                         if (strpos($vRawStock, '.') !== false) {
                             $parts = explode('.', $vRawStock);
