@@ -84,7 +84,7 @@
                                 </div>
 
                                 <!-- Product Table -->
-                                <div style="max-height: 400px; position: relative; overflow-x: visible !important;">
+                                <div class="table-responsive" style="position: relative;">
                                     <table class="table table-bordered">
                                         <thead>
                                             <tr class="text-center">
