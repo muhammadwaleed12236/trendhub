@@ -2147,6 +2147,7 @@ class PurchaseController extends Controller
                             'variant_label' => $vLabel,
                             'qty' => (float) $item->qty,
                             'default_price' => (float) ($item->product->purchase_price_per_piece ?? 0),
+                            'default_sale_price' => (float) ($item->product->sale_price_per_piece ?? 0),
                         ];
                     }),
                 ];
@@ -2168,6 +2169,8 @@ class PurchaseController extends Controller
             'product_id' => 'required|array|min:1',
             'qty' => 'required|array',
             'price' => 'required|array',
+            'sale_price' => 'nullable|array',
+            'sale_price.*' => 'nullable|numeric|min:0',
         ]);
 
         $purchase = DB::transaction(function () use ($request) {
@@ -2209,11 +2212,13 @@ class PurchaseController extends Controller
             $colors = $request->input('color', []);
             $qtys = $request->input('qty', []);
             $prices = $request->input('price', []);
+            $salePrices = $request->input('sale_price', []);
             $itemDiscounts = $request->input('item_discount', []);
 
             foreach ($pids as $i => $pid) {
                 $q = (float) ($qtys[$i] ?? 0);
                 $p = (float) ($prices[$i] ?? 0);
+                $s = isset($salePrices[$i]) && $salePrices[$i] !== '' ? (float) $salePrices[$i] : null;
                 $d = (float) ($itemDiscounts[$i] ?? 0);
                 if (!$pid || $q <= 0) continue;
 
@@ -2231,6 +2236,42 @@ class PurchaseController extends Controller
                     'line_total' => $lineTotal,
                     'size_mode' => 'by_size',
                 ]);
+
+                // Update product purchase/sale prices and matching variant prices
+                $product = Product::find($pid);
+                if ($product) {
+                    if ($p > 0) {
+                        $product->purchase_price_per_piece = $p;
+                    }
+                    if ($s !== null && $s > 0) {
+                        $product->sale_price_per_piece = $s;
+                    }
+                    if (!empty($product->color) && !empty($colors[$i])) {
+                        $inVar = is_string($colors[$i]) ? json_decode($colors[$i], true) : $colors[$i];
+                        $exVars = is_string($product->color) ? json_decode($product->color, true) : $product->color;
+                        if (is_array($inVar) && is_array($exVars)) {
+                            $inSize = trim($inVar['size'] ?? '');
+                            $inColor = trim($inVar['color'] ?? '');
+                            foreach ($exVars as &$exVar) {
+                                if (
+                                    strcasecmp(trim($exVar['size'] ?? ''), $inSize) === 0 &&
+                                    strcasecmp(trim($exVar['color'] ?? ''), $inColor) === 0
+                                ) {
+                                    if ($p > 0) {
+                                        $exVar['purch_price'] = $p;
+                                    }
+                                    if ($s !== null && $s > 0) {
+                                        $exVar['sale_price'] = $s;
+                                    }
+                                    break;
+                                }
+                            }
+                            unset($exVar);
+                            $product->color = json_encode(array_values($exVars));
+                        }
+                    }
+                    $product->save();
+                }
             }
 
             $netAmount = max(0, $subtotal - $purchase->discount + $purchase->extra_cost);

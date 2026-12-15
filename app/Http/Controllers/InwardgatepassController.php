@@ -325,6 +325,46 @@ class InwardgatepassController extends Controller
                     'color' => $col,
                     'qty' => $q,
                 ]);
+
+                // Ensure any new variant added on edit is also registered on Product->color
+                if (! empty($col)) {
+                    $inVar = is_string($col) ? json_decode($col, true) : $col;
+                    if (is_array($inVar) && (! empty($inVar['size']) || ! empty($inVar['color']))) {
+                        $product = Product::find($pid);
+                        if ($product) {
+                            $exVars = [];
+                            if (! empty($product->color)) {
+                                $decoded = is_string($product->color) ? json_decode($product->color, true) : $product->color;
+                                if (is_array($decoded)) {
+                                    $exVars = $decoded;
+                                }
+                            }
+                            $inSize = trim($inVar['size'] ?? '');
+                            $inColor = trim($inVar['color'] ?? '');
+                            $exists = false;
+                            foreach ($exVars as $exVar) {
+                                if (
+                                    strcasecmp(trim($exVar['size'] ?? ''), $inSize) === 0 &&
+                                    strcasecmp(trim($exVar['color'] ?? ''), $inColor) === 0
+                                ) {
+                                    $exists = true;
+                                    break;
+                                }
+                            }
+                            if (! $exists) {
+                                $exVars[] = [
+                                    'size' => $inSize,
+                                    'color' => $inColor,
+                                    'purch_price' => (float) ($product->purchase_price_per_piece ?? 0),
+                                    'sale_price' => (float) ($product->sale_price_per_piece ?? 0),
+                                    'wholesale_price' => (float) ($product->sale_price_per_piece ?? 0),
+                                ];
+                                $product->color = json_encode(array_values($exVars));
+                                $product->save();
+                            }
+                        }
+                    }
+                }
             }
 
             // deltas

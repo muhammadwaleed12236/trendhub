@@ -134,6 +134,10 @@
                                     </table>
                                 </div>
 
+                                <div class="mt-2">
+                                    <button type="button" id="addRowBtn" class="btn btn-primary btn-sm">+ Add Row</button>
+                                </div>
+
                                 <button type="submit" class="btn btn-success w-100 mt-3">Update Gatepass</button>
                             </form>
 
@@ -167,6 +171,13 @@ $(document).ready(function(){
                 <ul class="searchResults list-group"></ul>
             </td>
             <td><input type="text" name="item_code[]" class="form-control" readonly></td>
+            <td>
+                <input type="hidden" name="color[]" class="variant-json" value="">
+                <div class="d-flex gap-1">
+                    <input type="text" class="form-control variant-size" placeholder="Size">
+                    <input type="text" class="form-control variant-color" placeholder="Color">
+                </div>
+            </td>
             <td><input type="text" name="brand[]" class="form-control" readonly></td>
             <td><input type="text" name="unit[]" class="form-control" readonly></td>
             <td><input type="number" name="qty[]" class="form-control quantity" min="1" value="1"></td>
@@ -174,6 +185,39 @@ $(document).ready(function(){
         </tr>`;
         $('#gatepassItems').append(row);
     }
+
+    $('#addRowBtn').on('click', function(){
+        const $lastRow = $('#gatepassItems tr:last');
+        const prevPid = $lastRow.find('.product_id').val() || '';
+        const prevName = $lastRow.find('.productSearch').val() || '';
+        const prevCode = $lastRow.find('input[name="item_code[]"]').val() || '';
+        const prevBrand = $lastRow.find('input[name="brand[]"]').val() || '';
+        const prevUnit = $lastRow.find('input[name="unit[]"]').val() || '';
+
+        appendBlankRow();
+        const $newRow = $('#gatepassItems tr:last');
+        if (prevPid) {
+            $newRow.find('.product_id').val(prevPid);
+            $newRow.find('.productSearch').val(prevName);
+            $newRow.find('input[name="item_code[]"]').val(prevCode);
+            $newRow.find('input[name="brand[]"]').val(prevBrand);
+            $newRow.find('input[name="unit[]"]').val(prevUnit);
+            $newRow.find('.variant-size').focus();
+        } else {
+            $newRow.find('.productSearch').focus();
+        }
+    });
+
+    $(document).on('input', '.variant-size, .variant-color', function(){
+        const $row = $(this).closest('tr');
+        const size = $row.find('.variant-size').val().trim();
+        const color = $row.find('.variant-color').val().trim();
+        if (size === '' && color === '') {
+            $row.find('.variant-json').val('');
+        } else {
+            $row.find('.variant-json').val(JSON.stringify({ size: size || '-', color: color || '-' }));
+        }
+    });
 
     // Product search
     $(document).on('keyup', '.productSearch', function(){

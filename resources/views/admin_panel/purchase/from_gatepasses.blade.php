@@ -54,13 +54,14 @@
                                         <th>Variant</th>
                                         <th class="text-center" style="width:90px;">Qty</th>
                                         <th style="width:140px;">Purchase Rate</th>
+                                        <th style="width:140px;">Sale Rate</th>
                                         <th style="width:120px;">Item Disc</th>
                                         <th class="text-end" style="width:130px;">Line Total</th>
                                     </tr>
                                 </thead>
                                 <tbody id="consolidatedItemsBody">
                                     <tr>
-                                        <td colspan="6" class="text-center text-muted py-3">Select a vendor and check gatepasses above to load items.</td>
+                                        <td colspan="7" class="text-center text-muted py-3">Select a vendor and check gatepasses above to load items.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -120,7 +121,7 @@ $(document).ready(function() {
     $('#gpVendorSelect').on('change', function() {
         let vendorId = $(this).val();
         $('#gatepassCheckboxes').empty();
-        $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Loading...</td></tr>');
+        $('#consolidatedItemsBody').html('<tr><td colspan="7" class="text-center text-muted py-3">Loading...</td></tr>');
         if (!vendorId) {
             $('#pendingGatepassesBox').hide();
             return;
@@ -130,7 +131,7 @@ $(document).ready(function() {
             if (loadedGatepasses.length === 0) {
                 $('#pendingGatepassesBox').show();
                 $('#gatepassCheckboxes').html('<span class="text-danger">No pending gatepasses found for this vendor.</span>');
-                $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-muted py-3">No pending items.</td></tr>');
+                $('#consolidatedItemsBody').html('<tr><td colspan="7" class="text-center text-muted py-3">No pending items.</td></tr>');
                 return;
             }
             $('#pendingGatepassesBox').show();
@@ -142,11 +143,11 @@ $(document).ready(function() {
                     </label>
                 `);
             });
-            $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Check one or more gatepasses above.</td></tr>');
+            $('#consolidatedItemsBody').html('<tr><td colspan="7" class="text-center text-muted py-3">Check one or more gatepasses above.</td></tr>');
         }).fail(function(xhr) {
             $('#pendingGatepassesBox').show();
             $('#gatepassCheckboxes').html('<span class="text-danger">Failed to load gatepasses (HTTP ' + xhr.status + ').</span>');
-            $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-danger py-3">Error loading gatepasses.</td></tr>');
+            $('#consolidatedItemsBody').html('<tr><td colspan="7" class="text-center text-danger py-3">Error loading gatepasses.</td></tr>');
         });
     });
 
@@ -154,7 +155,7 @@ $(document).ready(function() {
         let selectedIds = $('.gp-checkbox:checked').map(function() { return parseInt($(this).val()); }).get();
         let $tbody = $('#consolidatedItemsBody').empty();
         if (selectedIds.length === 0) {
-            $tbody.html('<tr><td colspan="6" class="text-center text-muted py-3">Check one or more gatepasses above.</td></tr>');
+            $tbody.html('<tr><td colspan="7" class="text-center text-muted py-3">Check one or more gatepasses above.</td></tr>');
             recalcTotals();
             return;
         }
@@ -177,6 +178,9 @@ $(document).ready(function() {
                             <input type="number" step="0.01" min="0" name="price[]" class="form-control form-control-sm gp-price calc-trigger" value="${item.default_price}" required>
                         </td>
                         <td>
+                            <input type="number" step="0.01" min="0" name="sale_price[]" class="form-control form-control-sm gp-sale-price" value="${item.default_sale_price ?? 0}" required>
+                        </td>
+                        <td>
                             <input type="number" step="0.01" min="0" name="item_discount[]" class="form-control form-control-sm gp-disc calc-trigger" value="0">
                         </td>
                         <td class="text-end fw-bold gp-line-total">0.00</td>
@@ -185,6 +189,17 @@ $(document).ready(function() {
             });
         });
         recalcTotals();
+    });
+
+    $(document).on('input', '.gp-price', function() {
+        let val = $(this).val();
+        $('.gp-price').not(this).val(val);
+        recalcTotals();
+    });
+
+    $(document).on('input', '.gp-sale-price', function() {
+        let val = $(this).val();
+        $('.gp-sale-price').not(this).val(val);
     });
 
     $(document).on('input', '.calc-trigger', recalcTotals);

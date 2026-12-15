@@ -282,7 +282,7 @@
                 @csrf
 
                 <div class="row g-3 mb-3 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
-                    <div class="col-md-5">
+                    <div class="col-md-3">
                         <label class="fw-bold text-dark">Vendor <span class="text-danger">*</span></label>
                         <div class="d-flex gap-1">
                             <div style="flex:1;">
@@ -301,10 +301,20 @@
                         </div>
                     </div>
                     <div class="col-md-3">
+                        <label class="fw-bold text-dark">Warehouse <span class="text-danger">*</span></label>
+                        <select name="warehouse_id" id="warehouse_id" class="form-select select2" required>
+                            @foreach ($warehouses as $wh)
+                                <option value="{{ $wh->id }}" {{ old('warehouse_id', $warehouses->first()->id ?? '') == $wh->id ? 'selected' : '' }}>
+                                    {{ $wh->warehouse_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
                         <label class="fw-bold text-dark">Gatepass Date <span class="text-danger">*</span></label>
                         <input type="date" name="gatepass_date" class="form-control" value="{{ old('gatepass_date', date('Y-m-d')) }}" required>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="fw-bold text-dark">Note / Remarks</label>
                         <input type="text" name="note" class="form-control" placeholder="Optional note..." value="{{ old('note') }}">
                     </div>
@@ -368,10 +378,11 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="text-end">
+                    <div class="d-flex justify-content-between align-items-center">
                         <button type="button" id="gpInlineAddToListBtn" class="btn btn-success btn-sm px-3 fw-bold">
                             <i class="fas fa-plus-circle me-1"></i> Add Product / Variants to Gatepass
                         </button>
+                        <div><strong>Total Qty: <span id="gpInlineTotalQty">0</span></strong></div>
                     </div>
                 </div>
 
@@ -413,7 +424,7 @@
                 </div>
 
                 <div class="gp-foot">
-                    <button type="button" id="addRowBtn" class="btn btn-outline-primary btn-slim">Add Row</button>
+                    <div class="me-auto"><strong>Total Gatepass Qty: <span id="gpItemsTotalQty">1</span></strong></div>
                     <button type="submit" class="btn btn-primary btn-slim px-4">Submit Gatepass</button>
                 </div>
             </form>
@@ -919,10 +930,11 @@ $(document).ready(function() {
                         </tr>
                     `);
                 });
-                // Reset inline box for next product
-                $('#gpInlineProductId').val('');
-                $('#gpInlineProductName').val('');
-                $('#gpProductModeBadge').removeClass('bg-success').addClass('bg-secondary').text('New Product');
+                // Keep Base Product selected so user can easily add more variants
+                if (res.rows[0] && res.rows[0].product_id) {
+                    $('#gpInlineProductId').val(res.rows[0].product_id);
+                }
+                $('#gpProductModeBadge').removeClass('bg-secondary').addClass('bg-success').text('Existing Product');
                 $('#gpSearchCountBadge').text('');
                 $('#gpInlineVariantsBody').html(`
                     <tr>
@@ -932,6 +944,8 @@ $(document).ready(function() {
                         <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger gp-in-remove">X</button></td>
                     </tr>
                 `);
+                recalcInlineTotalQty();
+                recalcGatepassTotalQty();
             } else {
                 Swal.fire('Warning', 'Please enter Qty > 0 for at least one variant.', 'warning');
             }
@@ -940,6 +954,33 @@ $(document).ready(function() {
             Swal.fire('Error', xhr.responseJSON?.message || 'Failed to add product.', 'error');
         });
     });
+
+    function recalcInlineTotalQty() {
+        let total = 0;
+        $('#gpInlineVariantsBody .gp-in-qty').each(function() {
+            total += parseFloat($(this).val()) || 0;
+        });
+        $('#gpInlineTotalQty').text(total);
+    }
+
+    function recalcGatepassTotalQty() {
+        let total = 0;
+        $('#gatepassItems .quantity').each(function() {
+            total += parseFloat($(this).val()) || 0;
+        });
+        $('#gpItemsTotalQty').text(total);
+    }
+
+    $(document).on('input', '.gp-in-qty', recalcInlineTotalQty);
+    $(document).on('input', '#gatepassItems .quantity', recalcGatepassTotalQty);
+    $(document).on('click', '.gp-in-remove, #gpAddVariantRowBtn', function() {
+        setTimeout(recalcInlineTotalQty, 10);
+    });
+    $(document).on('click', '.remove-row, #addRowBtn', function() {
+        setTimeout(recalcGatepassTotalQty, 10);
+    });
+    recalcInlineTotalQty();
+    recalcGatepassTotalQty();
 
     $('#gpSaveQuickProductBtn').on('click', function() {
         let productId = $('#gpQuickExistingProduct').val();
