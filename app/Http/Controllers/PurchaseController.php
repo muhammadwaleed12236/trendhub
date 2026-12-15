@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
-use App\Models\Inwardgatepass;
+use App\Models\InwardGatepass;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
@@ -2119,7 +2119,7 @@ class PurchaseController extends Controller
      */
     public function getVendorPendingGatepasses($vendorId)
     {
-        $gatepasses = Inwardgatepass::with(['warehouse', 'items.product'])
+        $gatepasses = InwardGatepass::with(['warehouse', 'items.product'])
             ->where('vendor_id', $vendorId)
             ->where('status', 'pending')
             ->orderBy('id', 'asc')
@@ -2171,7 +2171,7 @@ class PurchaseController extends Controller
         ]);
 
         $purchase = DB::transaction(function () use ($request) {
-            $gatepasses = Inwardgatepass::whereIn('id', $request->gatepass_ids)
+            $gatepasses = InwardGatepass::whereIn('id', $request->gatepass_ids)
                 ->where('vendor_id', $request->vendor_id)
                 ->where('status', 'pending')
                 ->lockForUpdate()
@@ -2245,7 +2245,7 @@ class PurchaseController extends Controller
             ]);
 
             // Link selected gatepasses (stock already added on gatepass, so NO warehouse_stocks increment here!)
-            Inwardgatepass::whereIn('id', $gatepasses->pluck('id'))->update([
+            InwardGatepass::whereIn('id', $gatepasses->pluck('id'))->update([
                 'status' => 'linked',
                 'purchase_id' => $purchase->id,
             ]);

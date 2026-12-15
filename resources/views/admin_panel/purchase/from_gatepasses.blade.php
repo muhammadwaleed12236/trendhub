@@ -143,6 +143,10 @@ $(document).ready(function() {
                 `);
             });
             $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Check one or more gatepasses above.</td></tr>');
+        }).fail(function(xhr) {
+            $('#pendingGatepassesBox').show();
+            $('#gatepassCheckboxes').html('<span class="text-danger">Failed to load gatepasses (HTTP ' + xhr.status + ').</span>');
+            $('#consolidatedItemsBody').html('<tr><td colspan="6" class="text-center text-danger py-3">Error loading gatepasses.</td></tr>');
         });
     });
 
