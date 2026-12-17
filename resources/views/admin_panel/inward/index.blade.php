@@ -61,10 +61,12 @@
                                                             @endif
                                                         @endcan
 
-                                                        @can('inward.gatepass.edit')
-                                                            <a href="{{ route('InwardGatepass.edit', $gp->id) }}"
-                                                                class="btn btn-sm mb-1" style="background:#add8e6">Edit</a>
-                                                        @endcan
+                                                        @if($gp->status !== 'linked')
+                                                            @can('inward.gatepass.edit')
+                                                                <a href="{{ route('InwardGatepass.edit', $gp->id) }}"
+                                                                    class="btn btn-sm mb-1" style="background:#add8e6">Edit</a>
+                                                            @endcan
+                                                        @endif
 
                                                         <form action="{{ route('InwardGatepass.destroy', $gp->id) }}"
                                                             method="POST" class="d-inline delete-form">

@@ -171,8 +171,8 @@ class WarehouseStockController extends Controller
                 ->select('sm.ref_type', 'sm.product_id', 'sm.qty', 'sm.note', 'st.from_warehouse_id', 'st.to_warehouse_id')
                 ->get();
             foreach ($transferRows as $r) {
-                $lbl = trim((string) ($r->note ?? ''));
-                if ($lbl !== '' && ! str_starts_with($lbl, 'Transfer ')) {
+                $lbl = strtolower(trim((string) ($r->note ?? '')));
+                if ($lbl !== '' && ! str_starts_with($lbl, 'transfer ')) {
                     $whId = $r->ref_type === 'TRANSFER_IN' ? $r->to_warehouse_id : $r->from_warehouse_id;
                     if ($whId) {
                         $k = $whId . '_' . $r->product_id . '_' . $lbl;
@@ -207,7 +207,7 @@ class WarehouseStockController extends Controller
         try {
             $reportingController = app(\App\Http\Controllers\ReportingController::class);
             foreach ($warehouses as $whItem) {
-                $subReq = new Request(['warehouse_id' => ((int) $whItem->id === 1 ? 'all' : $whItem->id)]);
+                $subReq = new Request(['warehouse_id' => $whItem->id]);
                 $resp = $reportingController->fetchItemStock($subReq);
                 $data = $resp->getData(true);
                 if (!empty($data['data']) && is_array($data['data'])) {

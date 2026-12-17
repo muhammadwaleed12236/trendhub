@@ -509,8 +509,8 @@ class PurchaseController extends Controller
         $branchId = $purchase->branch_id;
         $warehouseId = $purchase->warehouse_id;
 
-        // Check for Gatepass link (if linked, no stock movement needed usually, logic from store method)
-        $hasGatepass = \App\Models\InwardGatepass::where('purchase_id', $purchase->id)->exists();
+        // Stock is added when the bill/purchase is created (Inward Gatepass no longer adds stock)
+        $hasGatepass = false;
 
         if (! $hasGatepass) {
             $movRows = [];
@@ -2302,11 +2302,16 @@ class PurchaseController extends Controller
                 'due_amount' => $dueAmount,
             ]);
 
-            // Link selected gatepasses (stock already added on gatepass, so NO warehouse_stocks increment here!)
+            // Link selected gatepasses and add stock now that the bill is created
             InwardGatepass::whereIn('id', $gatepasses->pluck('id'))->update([
                 'status' => 'linked',
                 'purchase_id' => $purchase->id,
             ]);
+
+            $purchase->load('items');
+            foreach ($purchase->items as $item) {
+                $this->upsertStocks((int) $item->product_id, (float) $item->qty, (int) ($purchase->branch_id ?? 1), (int) $purchase->warehouse_id);
+            }
 
             // Post Accounting & Vendor Ledger
             $balanceService = app(\App\Services\BalanceService::class);

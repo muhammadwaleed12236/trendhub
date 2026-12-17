@@ -215,26 +215,6 @@ class InwardgatepassController extends Controller
                     'color' => $col,
                     'qty' => $q,
                 ]);
-
-                // movement (+)
-                $movementRows[] = [
-                    'product_id' => $pid,
-                    'type' => 'in',
-                    'qty' => $q,
-                    'ref_type' => 'INWARD',
-                    'ref_id' => $gatepass->id,
-                    'note' => 'Inward gatepass',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-
-                // stocks upsert
-                $this->upsertStocks($pid, +$q, (int) $request->branch_id, (int) $request->warehouse_id);
-                $this->syncProductStock($pid, +$q, $col);
-            }
-
-            if (! empty($movementRows)) {
-                DB::table('stock_movements')->insert($movementRows);
             }
         });
 
@@ -372,55 +352,6 @@ class InwardgatepassController extends Controller
             $movs = [];
             $allKeys = $oldMap->keys()->merge($newMap->keys())->unique();
 
-            $newWh = (int) $request->warehouse_id;
-            if ($oldWh !== $newWh) {
-                foreach ($oldMap as $pid => $oldQ) {
-                    if ($oldQ > 0) {
-                        $this->upsertStocks((int) $pid, -$oldQ, $oldBranch, $oldWh);
-                    }
-                }
-                foreach ($newMap as $pid => $newQ) {
-                    if ($newQ > 0) {
-                        $this->upsertStocks((int) $pid, +$newQ, (int) $request->branch_id, $newWh);
-                    }
-                }
-                foreach ($allKeys as $pid) {
-                    $delta = (float) ($newMap[$pid] ?? 0) - (float) ($oldMap[$pid] ?? 0);
-                    if ($delta != 0) {
-                        $this->syncProductStock((int) $pid, $delta, $oldColors[$pid] ?? null);
-                    }
-                }
-            } else {
-                foreach ($allKeys as $pid) {
-                    $oldQ = (float) ($oldMap[$pid] ?? 0);
-                    $newQ = (float) ($newMap[$pid] ?? 0);
-                    $delta = $newQ - $oldQ;
-                    if ($delta == 0) {
-                        continue;
-                    }
-
-                    $type = $delta > 0 ? 'in' : 'out';
-                    $qty = abs($delta);
-
-                    $movs[] = [
-                        'product_id' => (int) $pid,
-                        'type' => $type,
-                        'qty' => $qty,
-                        'ref_type' => 'INWARD_EDIT',
-                        'ref_id' => $gatepass->id,
-                        'note' => 'Inward edit delta',
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-
-                    $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), (int) $request->branch_id, $newWh);
-                    $this->syncProductStock((int) $pid, ($type === 'in' ? +$qty : -$qty), $oldColors[$pid] ?? null);
-                }
-            }
-
-            if (! empty($movs)) {
-                DB::table('stock_movements')->insert($movs);
-            }
         });
 
         return redirect()->route('InwardGatepass.home')->with('success', 'Inward Gatepass Updated Successfully');
@@ -430,39 +361,7 @@ class InwardgatepassController extends Controller
     public function destroy($id)
     {
         DB::transaction(function () use ($id) {
-            $gatepass = InwardGatepass::with('items')->findOrFail($id);
-            $now = now();
-            $movs = [];
-
-            foreach ($gatepass->items as $item) {
-                // log reverse movement
-                $movs[] = [
-                    'product_id' => (int) $item->product_id,
-                    'type' => 'out',
-                    'qty' => (float) $item->qty,
-                    'ref_type' => 'INWARD_DELETE',
-                    'ref_id' => $gatepass->id,
-                    'note' => 'Delete inward (reverse)',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-
-                // direct stock rollback (NO upsertStocks)
-                $stock = \App\Models\WarehouseStock::where('product_id', $item->product_id)
-                    ->where('warehouse_id', $gatepass->warehouse_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($stock) {
-                    $newQty = max(0, $stock->quantity - $item->qty);
-                    $stock->quantity = $newQty;
-                    $stock->save();
-                }
-            }
-
-            if (! empty($movs)) {
-                DB::table('stock_movements')->insert($movs);
-            }
+            $gatepass = InwardGatepass::findOrFail($id);
 
             InwardGatepassItem::where('inward_gatepass_id', $gatepass->id)->delete();
             $gatepass->delete();
