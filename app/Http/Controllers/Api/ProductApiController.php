@@ -19,9 +19,6 @@ class ProductApiController extends Controller
                 'unit',
                 'webImages',
                 'warehouseStocks.warehouse',
-                'stockMovements' => function ($q) {
-                    $q->where('ref_type', 'OPENING_STOCK');
-                },
             ])
             ->withSum('warehouseStocks as total_stock', 'total_pieces')
             ->whereNull('deleted_at');
@@ -73,12 +70,23 @@ class ProductApiController extends Controller
         $perPage = min(1000, max(1, (int) $request->input('per_page', 50)));
         $products = $query->paginate($perPage);
 
+        $productIds = $products->getCollection()->pluck('id')->all();
+        $openingByProduct = collect();
+        if (!empty($productIds)) {
+            $openingByProduct = DB::table('stock_movements')
+                ->where('ref_type', 'OPENING_STOCK')
+                ->whereIn('product_id', $productIds)
+                ->select('product_id', 'ref_id', 'qty', 'note')
+                ->get()
+                ->groupBy('product_id');
+        }
+
         // Transform results cleanly without any dummy apparel description
-        $products->getCollection()->transform(function ($product) {
+        $products->getCollection()->transform(function ($product) use ($openingByProduct) {
             $product->final_price = $product->web_sale_price ?: ($product->sale_price_per_piece ?: $product->sale_price_per_box);
             $product->description = $product->meta_description ?: ($product->description ?? "");
             $product->total_stock = (int) ($product->total_stock ?? 0);
-            $product->opening_movements = $product->stockMovements->map(function ($m) {
+            $product->opening_movements = ($openingByProduct->get($product->id) ?? collect())->map(function ($m) {
                 return [
                     'warehouse_id' => $m->ref_id,
                     'qty' => (float) $m->qty,
