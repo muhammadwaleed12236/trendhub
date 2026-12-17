@@ -1158,21 +1158,31 @@ class SyncController extends Controller
         }
 
         try {
-            $resp = Http::timeout(45)
-                ->withoutVerifying()
-                ->get($cloudSyncUrl . '/api/products', ['per_page' => 1000]);
+            $productsData = [];
+            $page = 1;
+            $lastPage = 1;
+            do {
+                $resp = Http::timeout(45)
+                    ->withoutVerifying()
+                    ->get($cloudSyncUrl . '/api/products', ['per_page' => 1000, 'page' => $page]);
 
-            if (!$resp->successful()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Failed to reach cloud products API. Status: ' . $resp->status()
-                ], 500);
-            }
+                if (!$resp->successful()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Failed to reach cloud products API. Status: ' . $resp->status()
+                    ], 500);
+                }
 
-            $body = $resp->json();
-            $productsData = $body['data']['data'] ?? $body['data'] ?? [];
+                $body = $resp->json();
+                $pageItems = $body['data']['data'] ?? $body['data'] ?? [];
+                if (is_array($pageItems)) {
+                    $productsData = array_merge($productsData, $pageItems);
+                }
+                $lastPage = (int) ($body['data']['last_page'] ?? 1);
+                $page++;
+            } while ($page <= $lastPage);
 
-            if (empty($productsData) || !is_array($productsData)) {
+            if (empty($productsData)) {
                 return response()->json([
                     'status' => 'success',
                     'message' => 'No products returned from cloud server.',
