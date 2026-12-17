@@ -55,7 +55,7 @@
                                                             @if ($gp->status == 'pending')
                                                                 <a href="{{ route('purchase.from_gatepasses') }}"
                                                                     class="btn btn-sm btn-info mb-1">Add Bill</a>
-                                                            @elseif($gp->status == 'linked')
+                                                            @elseif($gp->status == 'linked' && $gp->purchase_id)
                                                                 <a href="{{ route('purchase.invoice', $gp->purchase_id) }}"
                                                                     class="btn btn-sm btn-success mb-1">View Bill</a>
                                                             @endif

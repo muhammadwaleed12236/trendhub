@@ -12,7 +12,17 @@ class ProductApiController extends Controller
     public function index(Request $request)
     {
         // Start querying products
-        $query = Product::with(['category_relation', 'sub_category_relation', 'brand', 'unit', 'webImages'])
+        $query = Product::with([
+                'category_relation',
+                'sub_category_relation',
+                'brand',
+                'unit',
+                'webImages',
+                'warehouseStocks.warehouse',
+                'stockMovements' => function ($q) {
+                    $q->where('ref_type', 'OPENING_STOCK');
+                },
+            ])
             ->withSum('warehouseStocks as total_stock', 'total_pieces')
             ->whereNull('deleted_at');
 
@@ -68,6 +78,13 @@ class ProductApiController extends Controller
             $product->final_price = $product->web_sale_price ?: ($product->sale_price_per_piece ?: $product->sale_price_per_box);
             $product->description = $product->meta_description ?: ($product->description ?? "");
             $product->total_stock = (int) ($product->total_stock ?? 0);
+            $product->opening_movements = $product->stockMovements->map(function ($m) {
+                return [
+                    'warehouse_id' => $m->ref_id,
+                    'qty' => (float) $m->qty,
+                    'note' => $m->note,
+                ];
+            })->values();
             return $product;
         });
 

@@ -1267,29 +1267,111 @@ class SyncController extends Controller
                     $created++;
                 }
 
-                // ALSO SYNC WAREHOUSE STOCK SO LOCAL POS CAN IMMEDIATELY SELL IT
+                // ALSO SYNC WAREHOUSE STOCK & OPENING MOVEMENTS SO LOCAL POS & REPORTS MATCH CLOUD
                 $defaultWarehouse = \App\Models\Warehouse::first();
-                if ($defaultWarehouse && $localProduct) {
-                    $stockQty = floatval($pItem['total_stock'] ?? ($pItem['total_stock_qty'] ?? 0));
-                    if ($stockQty <= 0 && !empty($pItem['color'])) {
-                        $vList = is_string($pItem['color']) ? json_decode($pItem['color'], true) : $pItem['color'];
-                        if (is_array($vList)) {
-                            foreach ($vList as $v) {
-                                $sVal = floatval($v['stock'] ?? 0);
-                                if ($sVal > 0) $stockQty += $sVal;
+                $ppb = $localProduct->pieces_per_box > 0 ? $localProduct->pieces_per_box : 1;
+
+                if ($localProduct) {
+                    if (!empty($pItem['warehouse_stocks']) && is_array($pItem['warehouse_stocks'])) {
+                        $syncedWhIds = [];
+                        foreach ($pItem['warehouse_stocks'] as $wsItem) {
+                            $targetWh = null;
+                            if (!empty($wsItem['warehouse']['warehouse_name'])) {
+                                $targetWh = \App\Models\Warehouse::where('warehouse_name', $wsItem['warehouse']['warehouse_name'])->first();
+                            }
+                            if (!$targetWh && !empty($wsItem['warehouse_id'])) {
+                                $targetWh = \App\Models\Warehouse::find($wsItem['warehouse_id']);
+                            }
+                            if (!$targetWh) {
+                                $targetWh = $defaultWarehouse;
+                            }
+                            if (!$targetWh) {
+                                continue;
+                            }
+
+                            $syncedWhIds[] = $targetWh->id;
+                            $pieces = floatval($wsItem['total_pieces'] ?? 0);
+                            $whStock = \App\Models\WarehouseStock::firstOrNew([
+                                'warehouse_id' => $targetWh->id,
+                                'product_id' => $localProduct->id,
+                            ]);
+                            $whStock->total_pieces = $pieces;
+                            $whStock->quantity = round($pieces / $ppb, 2);
+                            $whStock->remarks = 'Synced from Cloud';
+                            $whStock->save();
+                        }
+                        if (!empty($syncedWhIds)) {
+                            \App\Models\WarehouseStock::where('product_id', $localProduct->id)
+                                ->whereNotIn('warehouse_id', $syncedWhIds)
+                                ->delete();
+                        }
+                    } elseif ($defaultWarehouse) {
+                        $stockQty = floatval($pItem['total_stock'] ?? ($pItem['total_stock_qty'] ?? 0));
+                        if ($stockQty <= 0 && !empty($pItem['color'])) {
+                            $vList = is_string($pItem['color']) ? json_decode($pItem['color'], true) : $pItem['color'];
+                            if (is_array($vList)) {
+                                foreach ($vList as $v) {
+                                    $sVal = floatval($v['stock'] ?? 0);
+                                    if ($sVal > 0) $stockQty += $sVal;
+                                }
+                            }
+                        }
+
+                        $whStock = \App\Models\WarehouseStock::firstOrNew([
+                            'warehouse_id' => $defaultWarehouse->id,
+                            'product_id' => $localProduct->id,
+                        ]);
+                        $whStock->total_pieces = $stockQty;
+                        $whStock->quantity = round($stockQty / $ppb, 2);
+                        $whStock->remarks = 'Synced from Cloud';
+                        $whStock->save();
+                    }
+
+                    // Sync OPENING_STOCK movements for variant-wise warehouse reports
+                    if (isset($pItem['opening_movements']) && is_array($pItem['opening_movements'])) {
+                        \App\Models\StockMovement::where('product_id', $localProduct->id)
+                            ->where('ref_type', 'OPENING_STOCK')
+                            ->delete();
+
+                        foreach ($pItem['opening_movements'] as $om) {
+                            $omWhId = !empty($om['warehouse_id']) ? (int) $om['warehouse_id'] : ($defaultWarehouse->id ?? 1);
+                            \App\Models\StockMovement::create([
+                                'product_id' => $localProduct->id,
+                                'type' => 'in',
+                                'qty' => floatval($om['qty'] ?? 0),
+                                'ref_type' => 'OPENING_STOCK',
+                                'ref_id' => $omWhId,
+                                'note' => $om['note'] ?? null,
+                            ]);
+                        }
+                    } elseif ($defaultWarehouse) {
+                        $hasOpening = \App\Models\StockMovement::where('product_id', $localProduct->id)
+                            ->where('ref_type', 'OPENING_STOCK')
+                            ->exists();
+                        if (!$hasOpening && !empty($pItem['color'])) {
+                            $vList = is_string($pItem['color']) ? json_decode($pItem['color'], true) : $pItem['color'];
+                            if (is_array($vList)) {
+                                foreach ($vList as $v) {
+                                    $initVal = floatval($v['orig_initial_stock'] ?? ($v['initial_stock'] ?? 0));
+                                    if ($initVal > 0) {
+                                        $sizePart = trim((string) ($v['size'] ?? ''));
+                                        $colorPart = trim((string) ($v['color'] ?? ''));
+                                        $note = $sizePart !== '' && $colorPart !== ''
+                                            ? "{$sizePart} ({$colorPart})"
+                                            : ($sizePart !== '' ? $sizePart : $colorPart);
+                                        \App\Models\StockMovement::create([
+                                            'product_id' => $localProduct->id,
+                                            'type' => 'in',
+                                            'qty' => $initVal,
+                                            'ref_type' => 'OPENING_STOCK',
+                                            'ref_id' => $defaultWarehouse->id,
+                                            'note' => $note !== '' ? $note : null,
+                                        ]);
+                                    }
+                                }
                             }
                         }
                     }
-
-                    $whStock = \App\Models\WarehouseStock::firstOrNew([
-                        'warehouse_id' => $defaultWarehouse->id,
-                        'product_id' => $localProduct->id
-                    ]);
-                    $whStock->total_pieces = $stockQty;
-                    $ppb = $localProduct->pieces_per_box > 0 ? $localProduct->pieces_per_box : 1;
-                    $whStock->quantity = round($stockQty / $ppb, 2);
-                    $whStock->remarks = 'Synced from Cloud';
-                    $whStock->save();
                 }
             }
             DB::commit();

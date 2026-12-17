@@ -379,7 +379,7 @@ class ProductController extends Controller
                         $whOpening = $matchedOpeningMap[$idx] ?? 0;
 
                         $netMovement = $purchased - $sold + $returnedQty - $pReturned + $adjustments;
-                        if ($warehouseId) {
+                        if (!empty($warehouseId)) {
                             $vBalance = max(0, min($stockPieces, $whOpening + $netMovement));
                         } else {
                             $vBalance = max(0, $initial + $netMovement);
@@ -726,7 +726,7 @@ class ProductController extends Controller
                     ->select('qty', 'note')
                     ->get();
 
-                foreach ($variants as &$v) {
+                foreach ($variants as $idx => &$v) {
                     $initial = (float) ($v['orig_initial_stock'] ?? $v['initial_stock'] ?? $v['stock'] ?? 0);
 
                     if (isset($v['conv_factor']) && $product->size_mode === 'by_kg') {
@@ -786,7 +786,7 @@ class ProductController extends Controller
                         $whOpening = $matchedOpeningMap[$idx] ?? 0;
 
                         $netMovement = $purchased - $sold + $returnedQty - $pReturned + $adjustments;
-                        if ($warehouseId) {
+                        if (!empty($warehouseId)) {
                             $vBalance = max(0, min($stockPieces, $whOpening + $netMovement));
                         } else {
                             $vBalance = max(0, $initial + $netMovement);
