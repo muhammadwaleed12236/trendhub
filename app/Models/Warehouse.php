@@ -19,5 +19,9 @@ public function products() {
                 ->withPivot('stock');
 }
 
+public function warehouseStocks() {
+    return $this->hasMany(WarehouseStock::class, 'warehouse_id');
+}
+
 
 }

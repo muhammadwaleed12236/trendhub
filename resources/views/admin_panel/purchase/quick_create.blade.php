@@ -195,6 +195,16 @@
                                     <input type="text" class="form-control" name="new_vendor_name" id="new_vendor_name" placeholder="Type new vendor name...">
                                 </div>
                             </div>
+                            <div class="col-md-4">
+                                <div class="form-group mb-0">
+                                    <label class="fw-bold text-dark mb-1">Warehouse <span class="text-danger">*</span></label>
+                                    <select class="form-select select2" id="warehouse_id" name="warehouse_id" style="width: 100%;" required>
+                                        @foreach($Warehouse as $wh)
+                                            <option value="{{ $wh->id }}">{{ $wh->warehouse_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
                             <div class="col-md-4" id="openingBalanceWrapper" style="display: none;">
                                 <div class="form-group mb-0">
                                     <label class="fw-bold text-dark mb-1">Opening Balance (New Vendor)</label>

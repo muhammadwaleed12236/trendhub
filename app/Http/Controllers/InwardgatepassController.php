@@ -372,32 +372,50 @@ class InwardgatepassController extends Controller
             $movs = [];
             $allKeys = $oldMap->keys()->merge($newMap->keys())->unique();
 
-            foreach ($allKeys as $pid) {
-                $oldQ = (float) ($oldMap[$pid] ?? 0);
-                $newQ = (float) ($newMap[$pid] ?? 0);
-                $delta = $newQ - $oldQ;
-                if ($delta == 0) {
-                    continue;
+            $newWh = (int) $request->warehouse_id;
+            if ($oldWh !== $newWh) {
+                foreach ($oldMap as $pid => $oldQ) {
+                    if ($oldQ > 0) {
+                        $this->upsertStocks((int) $pid, -$oldQ, $oldBranch, $oldWh);
+                    }
                 }
+                foreach ($newMap as $pid => $newQ) {
+                    if ($newQ > 0) {
+                        $this->upsertStocks((int) $pid, +$newQ, (int) $request->branch_id, $newWh);
+                    }
+                }
+                foreach ($allKeys as $pid) {
+                    $delta = (float) ($newMap[$pid] ?? 0) - (float) ($oldMap[$pid] ?? 0);
+                    if ($delta != 0) {
+                        $this->syncProductStock((int) $pid, $delta, $oldColors[$pid] ?? null);
+                    }
+                }
+            } else {
+                foreach ($allKeys as $pid) {
+                    $oldQ = (float) ($oldMap[$pid] ?? 0);
+                    $newQ = (float) ($newMap[$pid] ?? 0);
+                    $delta = $newQ - $oldQ;
+                    if ($delta == 0) {
+                        continue;
+                    }
 
-                $type = $delta > 0 ? 'in' : 'out';
-                $qty = abs($delta);
+                    $type = $delta > 0 ? 'in' : 'out';
+                    $qty = abs($delta);
 
-                $movs[] = [
-                    'product_id' => (int) $pid,
-                    'type' => $type,
-                    'qty' => $qty,
-                    'ref_type' => 'INWARD_EDIT',
-                    'ref_id' => $gatepass->id,
-                    'note' => 'Inward edit delta',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+                    $movs[] = [
+                        'product_id' => (int) $pid,
+                        'type' => $type,
+                        'qty' => $qty,
+                        'ref_type' => 'INWARD_EDIT',
+                        'ref_id' => $gatepass->id,
+                        'note' => 'Inward edit delta',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
 
-                // stocks adjust on NEW branch/wh (simple approach).
-                // If branch/wh changed, you may also want to reverse old and add to new; for now we apply on new header.
-                $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), (int) $request->branch_id, (int) $request->warehouse_id);
-                $this->syncProductStock((int) $pid, ($type === 'in' ? +$qty : -$qty), $oldColors[$pid] ?? null);
+                    $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), (int) $request->branch_id, $newWh);
+                    $this->syncProductStock((int) $pid, ($type === 'in' ? +$qty : -$qty), $oldColors[$pid] ?? null);
+                }
             }
 
             if (! empty($movs)) {

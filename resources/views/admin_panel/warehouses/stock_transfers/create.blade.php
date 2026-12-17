@@ -20,40 +20,32 @@
                     </div>
                 @endif
 
-                <div class="mb-3">
-                    <label>From Warehouse</label>
-                    <select name="from_warehouse_id" id="from_warehouse_id" class="form-control" required>
-                        <option value="">Select Warehouse</option>
-                        @foreach ($warehouses as $warehouse)
-                            <option value="{{ $warehouse->id }}">{{ $warehouse->warehouse_name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <div class="row">
-                        <div class="col-lg-6">
-                            <label>To</label>
-                        </div>
-                        <div class="col-lg-6">
-                            <label class="form-check-label" for="toShop">Transfer to Shop</label>
-
-                        </div>
-
-                        <div class="col-6">
-                            <select name="to_warehouse_id" class="form-control">
-                                <option value="">Select Warehouse</option>
-                                @foreach ($warehouses as $warehouse)
-                                    <option value="{{ $warehouse->id }}">{{ $warehouse->warehouse_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <input class="form-check-input form-control" type="checkbox" name="to_shop" value="1"
-                                id="toShop">
-
-
-                        </div>
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label>From Warehouse</label>
+                        <select name="from_warehouse_id" id="from_warehouse_id" class="form-control" required>
+                            <option value="">Select Warehouse</option>
+                            @foreach ($warehouses as $warehouse)
+                                <option value="{{ $warehouse->id }}">{{ $warehouse->warehouse_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>To Warehouse</label>
+                        <select name="to_warehouse_id" class="form-control" required>
+                            <option value="">Select Warehouse</option>
+                            @foreach ($warehouses as $warehouse)
+                                <option value="{{ $warehouse->id }}">{{ $warehouse->warehouse_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Date</label>
+                        <input type="date" name="transfer_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                    </div>
+                    <div class="d-none">
+                        <label class="form-check-label" for="toShop">Transfer to Shop</label>
+                        <input class="form-check-input form-control" type="checkbox" name="to_shop" value="1" id="toShop">
                     </div>
                 </div>
 
@@ -72,6 +64,7 @@
                                 <select name="product_id[]" class="form-control product-select" required>
                                     <option value="">Select Warehouse First</option>
                                 </select>
+                                <input type="hidden" name="variant_label[]" class="variant-label" value="">
                                 <div class="invalid-feedback product-error"
                                     style="display:none; font-size: 0.85rem; text-align: left;">
                                     Product already selected
@@ -150,7 +143,7 @@
                     availableProducts.forEach(function(p) {
                         var selected = (p.id == currentVal) ? 'selected' : '';
                         options +=
-                            `<option value="${p.id}" ${selected}>${p.item_name}</option>`;
+                            `<option value="${p.id}" data-stock="${p.quantity}" data-variant="${p.variant_label || ''}" ${selected}>${p.item_name} (Stock: ${p.quantity})</option>`;
                     });
                 }
                 $(this).html(options);
@@ -170,28 +163,18 @@
             var fromWarehouse = $('#from_warehouse_id').val();
 
             if (selectedProduct && fromWarehouse) {
-                $.ajax({
-                    url: "{{ route('warehouse.stock.quantity') }}",
-                    method: 'GET',
-                    data: {
-                        warehouse_id: fromWarehouse,
-                        product_id: selectedProduct
-                    },
-                    success: function(response) {
-                        currentRow.find('.stock').val(response.quantity);
-                        currentRow.find('.quantity').attr('max', response.quantity);
-
-                        // Show visual feedback if 0
-                        if (response.quantity <= 0) {
-                            // Optional: Could add a red border to the stock field or standard visual cue
-                            currentRow.find('.stock').addClass('text-danger fw-bold');
-                        } else {
-                            currentRow.find('.stock').removeClass('text-danger fw-bold');
-                        }
-
-                        validateForm(); // Re-validate in case user already typed a number
-                    }
-                });
+                var optionStock = $(this).find('option:selected').data('stock');
+                var optionVariant = $(this).find('option:selected').data('variant') || '';
+                currentRow.find('.variant-label').val(optionVariant);
+                var qtyVal = (optionStock !== undefined && optionStock !== '') ? optionStock : 0;
+                currentRow.find('.stock').val(qtyVal);
+                currentRow.find('.quantity').attr('max', qtyVal);
+                if (qtyVal <= 0) {
+                    currentRow.find('.stock').addClass('text-danger fw-bold');
+                } else {
+                    currentRow.find('.stock').removeClass('text-danger fw-bold');
+                }
+                validateForm();
             } else {
                 currentRow.find('.stock').val('');
                 currentRow.find('.quantity').removeAttr('max');
@@ -208,20 +191,24 @@
             let isValid = true;
             let productCounts = {};
 
-            // Count occurrences of each product
+            // Count occurrences of each product + variant
             $('.product-select').each(function() {
                 let val = $(this).val();
-                if (val) {
-                    productCounts[val] = (productCounts[val] || 0) + 1;
+                let vLabel = $(this).closest('tr').find('.variant-label').val() || '';
+                let key = val ? (val + '|' + vLabel) : '';
+                if (key) {
+                    productCounts[key] = (productCounts[key] || 0) + 1;
                 }
             });
 
             // Validate Products (Duplicates)
             $('.product-select').each(function() {
                 let val = $(this).val();
-                let errorDiv = $(this).next('.product-error');
+                let vLabel = $(this).closest('tr').find('.variant-label').val() || '';
+                let key = val ? (val + '|' + vLabel) : '';
+                let errorDiv = $(this).closest('td').find('.product-error');
 
-                if (val && productCounts[val] > 1) {
+                if (key && productCounts[key] > 1) {
                     $(this).addClass('is-invalid');
                     errorDiv.show();
                     isValid = false;
@@ -280,7 +267,7 @@
             var options = '<option value="">Select Product</option>';
             if (availableProducts.length > 0) {
                 availableProducts.forEach(function(p) {
-                    options += `<option value="${p.id}">${p.item_name}</option>`;
+                    options += `<option value="${p.id}" data-stock="${p.quantity}" data-variant="${p.variant_label || ''}">${p.item_name} (Stock: ${p.quantity})</option>`;
                 });
             } else {
                 options = '<option value="">Select Warehouse First</option>';
@@ -292,6 +279,7 @@
                         <select name="product_id[]" class="form-control product-select" required>
                             ${options}
                         </select>
+                        <input type="hidden" name="variant_label[]" class="variant-label" value="">
                         <div class="invalid-feedback product-error" style="display:none; font-size: 0.85rem; text-align: left;">
                             Product already selected
                         </div>

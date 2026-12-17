@@ -31,6 +31,7 @@ use App\Http\Controllers\VendorController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\WarehouseStockController;
+use App\Http\Controllers\OpeningStockController;
 use App\Http\Controllers\ZoneController;
 use Illuminate\Support\Facades\Route;
 
@@ -420,6 +421,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/warehouse-stock/{id}/edit-data', [WarehouseStockController::class, 'editData'])
         ->middleware('permission:warehouse.stock.view')
         ->name('warehouse_stock.edit-data');
+
+    // Opening Stock
+    Route::get('/opening-stock', [OpeningStockController::class, 'index'])
+        ->middleware('permission:warehouse.stock.view')
+        ->name('opening_stock.index');
+    Route::post('/opening-stock', [OpeningStockController::class, 'store'])
+        ->middleware('permission:warehouse.stock.view')
+        ->name('opening_stock.store');
+    Route::get('/opening-stock/search-products', [OpeningStockController::class, 'searchProducts'])
+        ->middleware('permission:warehouse.stock.view')
+        ->name('opening_stock.search-products');
+    Route::post('/opening-stock/{id}/update', [OpeningStockController::class, 'update'])
+        ->middleware('permission:warehouse.stock.view')
+        ->name('opening_stock.update');
 
     Route::resource('stock_transfers', StockTransferController::class)->middleware(['permission:stock.transfer.view']);
     

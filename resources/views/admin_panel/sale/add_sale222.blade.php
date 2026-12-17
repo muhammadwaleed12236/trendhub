@@ -573,18 +573,29 @@
                             <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Date</label>
                             <input type="text" name="sale_date" class="form-control datepicker-custom text-center fw-bold" id="displayDateInput" value="{{ date('Y-m-d') }}">
                         </div>
+                        <!-- Warehouse -->
+                        <div class="col-sm-2">
+                            <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Warehouse</label>
+                            <select class="form-select fw-bold" id="warehouseSelect" style="font-size: 0.8rem;">
+                                @foreach($warehouse as $wh)
+                                    <option value="{{ $wh->id }}" {{ (auth()->user()->warehouse_id ?? 1) == $wh->id ? 'selected' : '' }}>
+                                        {{ $wh->warehouse_name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                         <!-- Cr. Days -->
                         <div class="col-sm-1">
                             <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Cr. Days</label>
                             <input type="number" class="form-control text-center fw-bold" name="credit_days" placeholder="0" min="0" value="{{ $sale->credit_days ?? '0' }}">
                         </div>
                         <!-- M.Bill / Remarks -->
-                        <div class="col-sm-2">
+                        <div class="col-sm-1">
                             <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">M.Bill / Remarks</label>
                             <input type="text" class="form-control" name="reference" id="remarks" placeholder="Enter remarks">
                         </div>
                         <!-- Customer & Walk-in Toggle -->
-                        <div class="col-sm-4">
+                        <div class="col-sm-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <label class="form-label fw-bold text-secondary mb-0" style="font-size:0.7rem;">Customer</label>
                                 <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 rounded-pill fw-bold" data-bs-toggle="modal" data-bs-target="#addCustomerModal" style="font-size: 0.65rem;">

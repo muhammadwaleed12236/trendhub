@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use App\Services\StockEntryService;
@@ -57,11 +58,203 @@ class WarehouseStockController extends Controller
         }));
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $stocks = WarehouseStock::with('warehouse', 'product')->latest()->paginate(10);
+        $search = trim((string) $request->get('search', ''));
+        $warehouseFilter = $request->get('warehouse_id');
 
-        return view('admin_panel.warehouses.warehouse_stocks.index', compact('stocks'));
+        $allWarehouses = Warehouse::orderBy('warehouse_name')->get();
+
+        $warehousesQuery = Warehouse::with(['warehouseStocks' => function ($q) use ($search) {
+            $q->with('product')->orderByDesc('total_pieces');
+            if ($search !== '') {
+                $q->whereHas('product', function ($pq) use ($search) {
+                    $pq->where('item_name', 'like', "%{$search}%")
+                       ->orWhere('item_code', 'like', "%{$search}%");
+                });
+            }
+        }])->orderBy('warehouse_name');
+
+        if ($warehouseFilter && $warehouseFilter !== 'all') {
+            $warehousesQuery->where('id', $warehouseFilter);
+        }
+
+        if ($search !== '') {
+            $warehousesQuery->where(function ($q) use ($search) {
+                $q->where('warehouse_name', 'like', "%{$search}%")
+                  ->orWhereHas('warehouseStocks.product', function ($pq) use ($search) {
+                      $pq->where('item_name', 'like', "%{$search}%")
+                         ->orWhere('item_code', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $warehouses = $warehousesQuery->get();
+
+        $totalProducts = WarehouseStock::distinct('product_id')->count('product_id');
+        $totalStockQty = (int) WarehouseStock::sum('total_pieces');
+        $activeWarehouses = Warehouse::whereHas('warehouseStocks', function ($q) {
+            $q->where('total_pieces', '>', 0);
+        })->count();
+
+        $whVariantStocks = StockMovement::where('ref_type', 'OPENING_STOCK')
+            ->selectRaw('ref_id as warehouse_id, product_id, note, SUM(qty) as total_qty')
+            ->groupBy('ref_id', 'product_id', 'note')
+            ->get()
+            ->keyBy(fn ($m) => $m->warehouse_id . '_' . $m->product_id . '_' . $m->note);
+
+        // Also include variant-wise Inward Gatepass & Purchase quantities
+        $whVariantExtra = [];
+        try {
+            $inwardRows = \Illuminate\Support\Facades\DB::table('inward_gatepass_items as igi')
+                ->join('inward_gatepasses as ig', 'ig.id', '=', 'igi.inward_gatepass_id')
+                ->where('ig.status', 'pending')
+                ->select('ig.warehouse_id', 'igi.product_id', 'igi.qty', 'igi.color')
+                ->get();
+            foreach ($inwardRows as $r) {
+                $lbl = $this->normalizeVariantLabel($r->color ?? null);
+                if ($lbl !== '') {
+                    $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
+                    $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + (int) $r->qty;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        try {
+            $purchRows = \Illuminate\Support\Facades\DB::table('purchase_items as pi')
+                ->join('purchases as p', 'p.id', '=', 'pi.purchase_id')
+                ->select('p.warehouse_id', 'pi.product_id', 'pi.qty', 'pi.color')
+                ->get();
+            foreach ($purchRows as $r) {
+                $lbl = $this->normalizeVariantLabel($r->color ?? null);
+                if ($lbl !== '') {
+                    $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
+                    $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + (int) $r->qty;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        try {
+            $saleRows = \Illuminate\Support\Facades\DB::table('sale_items')
+                ->select('warehouse_id', 'product_id', 'total_pieces', 'color')
+                ->get();
+            foreach ($saleRows as $r) {
+                $lbl = $this->normalizeVariantLabel($r->color ?? null);
+                if ($lbl !== '') {
+                    $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
+                    $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) - (int) $r->total_pieces;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        try {
+            $saleReturnRows = \Illuminate\Support\Facades\DB::table('sale_return_items')
+                ->where(function ($q) {
+                    $q->where('stock_condition', 'good')
+                      ->orWhereNull('stock_condition');
+                })
+                ->select('warehouse_id', 'product_id', 'qty', 'color')
+                ->get();
+            foreach ($saleReturnRows as $r) {
+                $lbl = $this->normalizeVariantLabel($r->color ?? null);
+                if ($lbl !== '') {
+                    $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
+                    $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + (int) $r->qty;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        try {
+            $transferRows = \Illuminate\Support\Facades\DB::table('stock_movements as sm')
+                ->join('stock_transfers as st', 'st.id', '=', 'sm.ref_id')
+                ->whereIn('sm.ref_type', ['TRANSFER_IN', 'TRANSFER_OUT'])
+                ->select('sm.ref_type', 'sm.product_id', 'sm.qty', 'sm.note', 'st.from_warehouse_id', 'st.to_warehouse_id')
+                ->get();
+            foreach ($transferRows as $r) {
+                $lbl = trim((string) ($r->note ?? ''));
+                if ($lbl !== '' && ! str_starts_with($lbl, 'Transfer ')) {
+                    $whId = $r->ref_type === 'TRANSFER_IN' ? $r->to_warehouse_id : $r->from_warehouse_id;
+                    if ($whId) {
+                        $k = $whId . '_' . $r->product_id . '_' . $lbl;
+                        $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + (int) $r->qty;
+                    }
+                }
+            }
+        } catch (\Exception $e) {}
+
+        try {
+            $adjRows = \Illuminate\Support\Facades\DB::table('stock_adjustments')
+                ->select('warehouse_id', 'product_id', 'type', 'qty', 'variant_name')
+                ->get();
+            foreach ($adjRows as $r) {
+                $vRaw = trim((string) ($r->variant_name ?? ''));
+                $lbl = '';
+                if (preg_match('/Size:\s*([^,]+),\s*Color:\s*([^)]+)/i', $vRaw, $m)) {
+                    $lbl = trim($m[1]) . ' (' . trim($m[2]) . ')';
+                } else {
+                    $lbl = $this->normalizeVariantLabel($vRaw);
+                }
+                if ($lbl !== '') {
+                    $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
+                    $delta = ($r->type === 'add' ? 1 : -1) * (int) $r->qty;
+                    $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + $delta;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        return view('admin_panel.warehouses.warehouse_stocks.index', compact(
+            'warehouses',
+            'allWarehouses',
+            'totalProducts',
+            'totalStockQty',
+            'activeWarehouses',
+            'whVariantStocks',
+            'whVariantExtra',
+            'search',
+            'warehouseFilter'
+        ));
+    }
+
+    /**
+     * Normalize a variant label (JSON, "size | color", or plain) to match "size (color)".
+     */
+    private function normalizeVariantLabel(?string $raw): string
+    {
+        $lbl = trim((string) ($raw ?? ''));
+        if ($lbl === '') {
+            return '';
+        }
+
+        if (!str_starts_with($lbl, '{') && !str_starts_with($lbl, '[')) {
+            $b64 = base64_decode($lbl, true);
+            if ($b64 !== false && (str_starts_with($b64, '{') || str_starts_with($b64, '['))) {
+                $lbl = $b64;
+            }
+        }
+
+        if (str_starts_with($lbl, '{') || str_starts_with($lbl, '[')) {
+            $d = json_decode($lbl, true);
+            if (is_array($d)) {
+                if (isset($d['size']) || isset($d['color'])) {
+                    $lbl = trim(($d['size'] ?? '') . (!empty($d['color']) ? ' (' . $d['color'] . ')' : ''));
+                } elseif (isset($d[0])) {
+                    $lbl = trim((string) $d[0]);
+                }
+            }
+        }
+
+        if (str_contains($lbl, '|')) {
+            $parts = array_map('trim', explode('|', $lbl, 2));
+            if ($parts[0] !== '' && $parts[1] !== '') {
+                $lbl = $parts[0] . ' (' . $parts[1] . ')';
+            } elseif ($parts[0] !== '') {
+                $lbl = $parts[0];
+            } else {
+                $lbl = $parts[1];
+            }
+        }
+
+        return $lbl;
     }
 
     public function show($id)

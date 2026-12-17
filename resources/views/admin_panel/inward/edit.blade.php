@@ -60,14 +60,23 @@
 
                                 <!-- Top fields -->
                                 <input type="hidden" name="branch_id" value="{{ $gatepass->branch_id }}">
-                                <input type="hidden" name="warehouse_id" value="{{ $gatepass->warehouse_id }}">
                                 <div class="row g-3 mb-4">
                                     <div class="col-md-3">
                                         <label>Date</label>
                                         <input type="date" name="gatepass_date" class="form-control"
                                             value="{{ old('gatepass_date',$gatepass->gatepass_date) }}">
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-3">
+                                        <label>Warehouse</label>
+                                        <select name="warehouse_id" class="form-control select2" required>
+                                            @foreach ($warehouses as $wh)
+                                                <option value="{{ $wh->id }}" {{ old('warehouse_id', $gatepass->warehouse_id) == $wh->id ? 'selected' : '' }}>
+                                                    {{ $wh->warehouse_name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
                                         <label>Vendor</label>
                                         <select name="vendor_id" class="form-control select2">
                                             @foreach ($vendors as $item)
@@ -77,7 +86,7 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="col-md-5">
+                                    <div class="col-md-3">
                                         <label>Note</label>
                                         <input type="text" name="note" class="form-control" value="{{ old('note',$gatepass->note) }}">
                                     </div>

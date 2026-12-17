@@ -68,7 +68,8 @@
                 data: function(params) {
                     return {
                         term: params.term,
-                        page: params.page || 1
+                        page: params.page || 1,
+                        warehouse_id: $('#warehouseSelect').val() || ''
                     };
                 },
                 processResults: function(data, params) {
@@ -290,12 +291,15 @@
 
     function loadWarehousesForProduct($row, productId, preSelectId = null) {
         var $whInput = $row.find('.warehouse');
-        if (!$whInput.val()) {
+        var headerWhId = $('#warehouseSelect').val();
+        if (headerWhId) {
+            $whInput.val(headerWhId);
+        } else if (!$whInput.val()) {
             $whInput.val("{{ auth()->user()->warehouse_id ?? 1 }}");
         }
 
         const variantStockVal = $row.find('.variant-stock-value').val();
-        if (variantStockVal !== '' && variantStockVal !== undefined) {
+        if (variantStockVal !== '' && variantStockVal !== undefined && !preSelectId) {
             $row.find('.stock').val(variantStockVal);
             return;
         }
@@ -304,10 +308,10 @@
                 product_id: productId
             })
             .done(function(warehouses) {
-                var targetWhId = preSelectId || $whInput.val() || "{{ auth()->user()->warehouse_id ?? 1 }}";
+                var targetWhId = preSelectId || $('#warehouseSelect').val() || $whInput.val() || "{{ auth()->user()->warehouse_id ?? 1 }}";
                 var validWarehouses = Array.isArray(warehouses) ? warehouses : [];
                 var matched = validWarehouses.find(function(w) { return w.warehouse_id == targetWhId; });
-                if (!matched && validWarehouses.length > 0) {
+                if (!matched && validWarehouses.length > 0 && !$('#warehouseSelect').length) {
                     matched = validWarehouses[0];
                 }
 
@@ -1111,6 +1115,19 @@
                 const stockPieces = $(this).find(':selected').data('ppb') || 0;
                 $row.find('.stock').val(stockPieces);
             }
+        });
+
+        // Header Warehouse Select change -> update all rows and refresh stock
+        $('#warehouseSelect').on('change', function() {
+            const newWhId = $(this).val();
+            $('#salesTableBody tr').each(function() {
+                const $row = $(this);
+                $row.find('.warehouse').val(newWhId);
+                const prodId = $row.find('.product-id-hidden').val() || $row.find('.product').val();
+                if (prodId) {
+                    loadWarehousesForProduct($row, prodId, newWhId);
+                }
+            });
         });
 
         // Inputs -> Calc

@@ -222,6 +222,32 @@ class SaleController extends Controller
             ->limit(50)
             ->get()
             ->map(function ($product) {
+                if ($product->color && $product->wh_stock !== null) {
+                    $variants = json_decode($product->color, true);
+                    if (is_array($variants) && count($variants) > 0) {
+                        $sumV = 0;
+                        foreach ($variants as $v) {
+                            $sumV += (float) ($v['stock'] ?? 0);
+                        }
+                        $whStock = max(0, (float) $product->wh_stock);
+                        if ($sumV > $whStock) {
+                            $deficit = $sumV - $whStock;
+                            foreach ($variants as &$v) {
+                                $vs = (float) ($v['stock'] ?? 0);
+                                if ($deficit > 0 && $vs > 0) {
+                                    $take = min($vs, $deficit);
+                                    $v['stock'] = $vs - $take;
+                                    $deficit -= $take;
+                                }
+                            }
+                            unset($v);
+                            $product->color = json_encode($variants);
+                        } elseif ($whStock > $sumV) {
+                            $variants[0]['stock'] = (float) ($variants[0]['stock'] ?? 0) + ($whStock - $sumV);
+                            $product->color = json_encode($variants);
+                        }
+                    }
+                }
                 return $product;
             });
 

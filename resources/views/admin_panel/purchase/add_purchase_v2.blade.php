@@ -404,7 +404,7 @@
                             <label class="form-label fw-bold mb-1 text-muted small">Vendor Inv#</label>
                             <input type="text" class="form-control" name="purchase_order_no" placeholder="Manual Ref">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label fw-bold mb-1 text-muted small">Select Vendor</label>
                             <div class="d-flex align-items-center gap-1">
                                 <div class="flex-grow-1">
@@ -424,9 +424,19 @@
                             <label class="form-label fw-bold mb-1 text-muted small">Date</label>
                             <input type="text" name="purchase_date" class="form-control datepicker-custom" value="{{ date('Y-m-d') }}">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label fw-bold mb-1 text-muted small">M.Bill / Remarks</label>
                             <input type="text" class="form-control" name="note" id="remarks" placeholder="Optional notes...">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold mb-1 text-muted small">Warehouse <span class="text-danger">*</span></label>
+                            <select name="warehouse_id" id="warehouse_id" class="form-select select2" required>
+                                @foreach($Warehouse as $wh)
+                                    <option value="{{ $wh->id }}" {{ old('warehouse_id', $Warehouse->first()->id ?? '') == $wh->id ? 'selected' : '' }}>
+                                        {{ $wh->warehouse_name }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 
@@ -450,8 +460,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <input type="hidden" name="warehouse_id" value="{{ $Warehouse->first()->id ?? 1 }}">
                 </div>
 
                 {{-- PURCHASE ITEMS (FULL WIDTH) --}}
@@ -968,7 +976,8 @@
                         data: function(params) {
                             return {
                                 term: params.term || '',
-                                page: params.page || 1
+                                page: params.page || 1,
+                                warehouse_id: $('#warehouse_id').val()
                             };
                         },
                         processResults: function(data, params) {

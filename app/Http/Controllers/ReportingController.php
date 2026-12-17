@@ -205,6 +205,25 @@ class ReportingController extends Controller
                 if ($dateTo)   $adjQuery->whereDate('created_at', '<=', $dateTo);
                 $adjList = $adjQuery->select('qty', 'note')->get();
 
+                $transferNet = 0;
+                if ($warehouseId && $warehouseId !== 'all') {
+                    $tOutQuery = DB::table('stock_transfers')
+                        ->where('product_id', $product->id)
+                        ->where('from_warehouse_id', $warehouseId);
+                    $tInQuery = DB::table('stock_transfers')
+                        ->where('product_id', $product->id)
+                        ->where('to_warehouse_id', $warehouseId);
+                    if ($dateFrom) {
+                        $tOutQuery->whereDate('created_at', '>=', $dateFrom);
+                        $tInQuery->whereDate('created_at', '>=', $dateFrom);
+                    }
+                    if ($dateTo) {
+                        $tOutQuery->whereDate('created_at', '<=', $dateTo);
+                        $tInQuery->whereDate('created_at', '<=', $dateTo);
+                    }
+                    $transferNet = (float) $tInQuery->sum('quantity') - (float) $tOutQuery->sum('quantity');
+                }
+
                 $saleIds = $returnsList->pluck('sale_id')->unique()->toArray();
                 $saleItemsMap = [];
                 if (!empty($saleIds)) {
@@ -218,7 +237,8 @@ class ReportingController extends Controller
                     }
                 }
 
-                foreach ($parsedVariants as $v) {
+                unset($whOpeningMap);
+                foreach ($parsedVariants as $vIndex => $v) {
                     $vName = $v['name'] ?? $product->item_name;
                     $vSize = $v['size'] ?? '-';
                     $vColor = $v['color'] ?? '-';
@@ -252,6 +272,46 @@ class ReportingController extends Controller
                         }
                     } else {
                         $initial = (float) $vRawStock;
+                    }
+
+                    // If filtering by a specific warehouse, always use warehouse-specific OPENING_STOCK (0 if none)
+                    if ($warehouseId && $warehouseId !== 'all') {
+                        if (!isset($whOpeningMap)) {
+                            $openingRows = DB::table('stock_movements')
+                                ->where('product_id', $product->id)
+                                ->where('ref_type', 'OPENING_STOCK')
+                                ->where('ref_id', $warehouseId)
+                                ->select('qty', 'note')
+                                ->get();
+                            $totalOpeningQty = $openingRows->sum('qty');
+                            $whOpeningMap = [];
+                            $matchedTotal = 0;
+                            foreach ($parsedVariants as $vIdx => $vTmp) {
+                                $vS = trim((string) ($vTmp['size'] ?? ''));
+                                $vC = trim((string) ($vTmp['color'] ?? $vTmp['name'] ?? $vTmp['variant_name'] ?? ''));
+                                $vL = trim($vS . ($vC !== '' ? " ({$vC})" : ''));
+                                $mQty = 0;
+                                foreach ($openingRows as $oRow) {
+                                    if ($oRow->note === $vL) {
+                                        $mQty += (float) $oRow->qty;
+                                    }
+                                }
+                                $whOpeningMap[$vIdx] = $mQty;
+                                $matchedTotal += $mQty;
+                            }
+                            $unmatched = max(0, $totalOpeningQty - $matchedTotal);
+                            if ($unmatched > 0) {
+                                foreach ($parsedVariants as $vIdx => $vTmp) {
+                                    if ($whOpeningMap[$vIdx] == 0 && $unmatched > 0) {
+                                        $vInit = (float) ($vTmp['orig_initial_stock'] ?? $vTmp['initial_stock'] ?? $vTmp['stock'] ?? 1);
+                                        $give = min($unmatched, $vInit > 0 ? $vInit : $unmatched);
+                                        $whOpeningMap[$vIdx] += $give;
+                                        $unmatched -= $give;
+                                    }
+                                }
+                            }
+                        }
+                        $initial = $whOpeningMap[$vIndex] ?? 0;
                     }
 
                     // Purchased for variant
@@ -301,6 +361,10 @@ class ReportingController extends Controller
                         if ($this->matchAdjustmentToVariant($adjItem, $v)) {
                             $adjustments += (float) $adjItem->qty;
                         }
+                    }
+                    if ($transferNet != 0) {
+                        $adjustments += $transferNet;
+                        $transferNet = 0;
                     }
 
                     // Balance in Total Pieces = Initial + Purchased - Sold + Returned - Purchased Returned + Adjustments
@@ -765,7 +829,8 @@ class ReportingController extends Controller
                     }
                 }
 
-                foreach ($parsedVariants as $v) {
+                unset($whOpeningMap);
+                foreach ($parsedVariants as $vIndex => $v) {
                     $vName = $v['name'] ?? $product->item_name;
                     $vSize = $v['size'] ?? '-';
                     $vColor = $v['color'] ?? '-';

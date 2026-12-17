@@ -637,14 +637,29 @@
                             <input type="text" name="sale_date" class="form-control datepicker-custom" id="displayDateInput" value="{{ isset($sale) ? $sale->created_at->format('Y-m-d') : date('Y-m-d') }}" style="background-color: #ffffff; height: 26px !important; padding: 0 4px;">
                         </div>
                         
-                        <!-- M.Bill -->
+                        <!-- Warehouse -->
                         <div class="col-sm-2">
+                            <label class="form-label fw-bold text-secondary mb-0" style="font-size: 0.72rem;">Warehouse</label>
+                            @php
+                                $selectedWhId = optional($sale->items->first())->warehouse_id ?? (auth()->user()->warehouse_id ?? 1);
+                            @endphp
+                            <select class="form-select fw-bold" id="warehouseSelect" style="height: 26px !important; padding: 0 4px; font-size: 0.78rem;">
+                                @foreach($warehouse as $wh)
+                                    <option value="{{ $wh->id }}" {{ $selectedWhId == $wh->id ? 'selected' : '' }}>
+                                        {{ $wh->warehouse_name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <!-- M.Bill -->
+                        <div class="col-sm-1">
                             <label class="form-label fw-bold text-secondary mb-0" style="font-size: 0.72rem;">M.Bill:</label>
                             <input type="text" class="form-control" name="reference" id="remarks" placeholder="Remarks" style="height: 26px !important; padding: 0 4px;" value="{{ $sale->reference ?? '' }}">
                         </div>
                         
                         <!-- Customer & Walkin Toggle -->
-                        <div class="col-sm-5">
+                        <div class="col-sm-4">
                             <div class="d-flex justify-content-between align-items-center mb-0">
                                 <label class="form-label fw-bold text-secondary mb-0" style="font-size: 0.72rem;">Customer:</label>
                                 <div class="d-flex align-items-center gap-2">

@@ -235,6 +235,7 @@ class PurchaseController extends Controller
         try {
             $validated = $request->validate([
                 'vendor_id' => 'nullable',
+                'warehouse_id' => 'required|exists:warehouses,id',
                 'new_vendor_name' => 'nullable|string',
                 'opening_balance' => 'nullable|numeric',
                 'product_id' => 'nullable|exists:products,id',
@@ -310,7 +311,7 @@ class PurchaseController extends Controller
 
             $purchase = Purchase::create([
                 'branch_id' => 1,
-                'warehouse_id' => 1, // Default warehouse
+                'warehouse_id' => (int) $validated['warehouse_id'],
                 'vendor_id' => $vendorId,
                 'purchase_date' => now(),
                 'invoice_no' => $nextInvoice,
@@ -606,6 +607,7 @@ class PurchaseController extends Controller
         DB::transaction(function () use ($id) {
             $purchase = Purchase::with('items')->findOrFail($id);
             $oldNetAmount = $purchase->net_amount;
+            $oldWarehouseId = (int) $purchase->warehouse_id;
 
             if ($purchase->status_purchase !== 'draft') {
                 return; // already approved or invalid state
@@ -1310,6 +1312,7 @@ class PurchaseController extends Controller
         DB::transaction(function () use ($validated, $request, $id) {
             $purchase = Purchase::with('items')->findOrFail($id);
             $oldNetAmount = $purchase->net_amount;
+            $oldWarehouseId = (int) $purchase->warehouse_id;
 
             $branchId = (int) ($validated['branch_id'] ?? $purchase->branch_id ?? 1);
             $warehouseId = (int) ($validated['warehouse_id'] ?? $purchase->warehouse_id);
@@ -1432,29 +1435,42 @@ class PurchaseController extends Controller
                 $movs = [];
                 $now = now();
                 $all = $oldMap->keys()->merge($newMap->keys())->unique();
-                foreach ($all as $pid) {
-                    $oldQ = (float) ($oldMap[$pid] ?? 0);
-                    $newQ = (float) ($newMap[$pid] ?? 0);
-                    $delta = $newQ - $oldQ;
-                    if ($delta == 0) {
-                        continue;
+                if ($oldWarehouseId !== $warehouseId) {
+                    foreach ($oldMap as $pid => $oldQ) {
+                        if ($oldQ > 0) {
+                            $this->upsertStocks((int) $pid, -$oldQ, $branchId, $oldWarehouseId);
+                        }
                     }
+                    foreach ($newMap as $pid => $newQ) {
+                        if ($newQ > 0) {
+                            $this->upsertStocks((int) $pid, +$newQ, $branchId, $warehouseId);
+                        }
+                    }
+                } else {
+                    foreach ($all as $pid) {
+                        $oldQ = (float) ($oldMap[$pid] ?? 0);
+                        $newQ = (float) ($newMap[$pid] ?? 0);
+                        $delta = $newQ - $oldQ;
+                        if ($delta == 0) {
+                            continue;
+                        }
 
-                    $type = $delta > 0 ? 'in' : 'out';
-                    $qty = abs($delta);
+                        $type = $delta > 0 ? 'in' : 'out';
+                        $qty = abs($delta);
 
-                    $movs[] = [
-                        'product_id' => (int) $pid,
-                        'type' => $type,
-                        'qty' => $qty,
-                        'ref_type' => 'PURCHASE_EDIT',
-                        'ref_id' => $purchase->id,
-                        'note' => 'Purchase edit delta',
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
+                        $movs[] = [
+                            'product_id' => (int) $pid,
+                            'type' => $type,
+                            'qty' => $qty,
+                            'ref_type' => 'PURCHASE_EDIT',
+                            'ref_id' => $purchase->id,
+                            'note' => 'Purchase edit delta',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
 
-                    $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), $branchId, $warehouseId);
+                        $this->upsertStocks((int) $pid, ($type === 'in' ? +$qty : -$qty), $branchId, $warehouseId);
+                    }
                 }
                 if (! empty($movs)) {
                     DB::table('stock_movements')->insert($movs);
@@ -1508,6 +1524,7 @@ class PurchaseController extends Controller
         DB::transaction(function () use ($id) {
             $purchase = Purchase::with('items')->findOrFail($id);
             $oldNetAmount = $purchase->net_amount;
+            $oldWarehouseId = (int) $purchase->warehouse_id;
 
             $branchId = (int) ($purchase->branch_id ?? 1);
             $warehouseId = (int) ($purchase->warehouse_id);

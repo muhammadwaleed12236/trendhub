@@ -552,6 +552,18 @@
                 <small class="text-muted fw-medium">Process new sales, returns, and product exchanges in one place</small>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
+                <!-- Warehouse Selector -->
+                <div class="d-flex align-items-center bg-white px-2 py-1 rounded-3 border shadow-sm gap-2" style="font-size: 13px;">
+                    <i class="fas fa-warehouse text-primary"></i>
+                    <select class="form-select form-select-sm border-0 fw-bold py-0 ps-1 pe-4" id="posWarehouseSelect" style="width: auto; box-shadow: none; cursor: pointer;" onchange="window.location.href='{{ route('pos.index') }}?warehouse_id=' + this.value">
+                        @foreach ($warehouses as $wh)
+                            <option value="{{ $wh->id }}" {{ (int) ($warehouseId ?? 0) === (int) $wh->id ? 'selected' : '' }}>
+                                {{ $wh->warehouse_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <!-- POS Cloud Sync Widget -->
                 <div class="d-flex align-items-center bg-white px-2 py-1 rounded-3 border shadow-sm" id="posSyncWidget" style="font-size: 13px;">
                     <span id="posSyncIndicator" class="badge rounded-pill bg-success me-2" style="padding: 6px 12px; font-size: 12px; font-weight: 600;">
@@ -815,7 +827,7 @@
                         <input type="hidden" name="total_subtotal" id="backendSubTotal2" value="0">
                         <input type="hidden" name="total_net" id="backendTotalNet" value="0">
                         <input type="hidden" name="total_extra_cost" id="backendExtraDiscount" value="0">
-                        <input type="hidden" name="warehouse_id[]" id="backendWarehouseId" value="1">
+                        <input type="hidden" id="backendWarehouseId" value="{{ $warehouseId ?? 1 }}">
                         
                         <button type="submit" class="btn-checkout" id="btnPOSSubmit" disabled>
                             <i class="fas fa-check-circle me-1"></i> Submit & Print
@@ -1711,6 +1723,7 @@
                             <input type="hidden" name="original_sale_id[]" value="${item.original_sale_id}">
                         ` : `
                             <input type="hidden" name="product_id[]" value="${item.product_id}">
+                            <input type="hidden" name="warehouse_id[]" value="${$('#backendWarehouseId').val() || 1}">
                             <input type="hidden" name="qty[]" value="${item.qty}">
                             <input type="hidden" name="total_pieces[]" value="${totalPieces}">
                             <input type="hidden" name="color[]" value="${item.variantData}">

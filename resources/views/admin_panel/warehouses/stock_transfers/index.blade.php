@@ -29,6 +29,7 @@
                 <thead>
                     <tr>
                         <th>#</th>
+                        <th>Date</th>
                         <th>From Warehouse</th>
                         <th>To Warehouse / Shop</th>
                         <th>Product</th>
@@ -40,6 +41,7 @@
                     @foreach ($transfers as $transfer)
                         <tr>
                             <td>{{ $loop->iteration }}</td>
+                            <td>{{ $transfer->created_at ? $transfer->created_at->format('d/m/Y') : '-' }}</td>
                             <td>{{ $transfer->fromWarehouse->warehouse_name }}</td>
                             <td>
                                 @if ($transfer->to_shop)
@@ -48,7 +50,13 @@
                                     {{ $transfer->toWarehouse ? $transfer->toWarehouse->warehouse_name : '-' }}
                                 @endif
                             </td>
-                            <td>{{ $transfer->product->item_name }}</td>
+                            <td>
+                                {{ $transfer->product->item_name }}
+                                @php $vNote = $transferVariants[$transfer->id] ?? ''; @endphp
+                                @if($vNote !== '' && !str_starts_with($vNote, 'Transfer '))
+                                    <span class="badge bg-info-subtle text-info ms-1">{{ $vNote }}</span>
+                                @endif
+                            </td>
                             <td>{{ $transfer->quantity }}</td>
                             <td>{{ $transfer->remarks }}</td>
                         </tr>
