@@ -146,12 +146,16 @@
                                                         $vLabel = trim($vSize . ($vColor !== '' ? " ({$vColor})" : ''));
                                                         $vKey = $wh->id . '_' . $prod->id . '_' . strtolower($vLabel);
                                                         $vColorKey = $wh->id . '_' . $prod->id . '_' . strtolower($vColor);
-                                                        $vMatchedOpen = isset($whVariantStocks[$vKey]) ? (int) $whVariantStocks[$vKey]->total_qty : 0;
-                                                        if ($vMatchedOpen === 0 && (int) $wh->id === 1 && is_array($v) && isset($v['stock'])) {
-                                                            $vMatchedOpen = (int) $v['stock'];
+                                                        if (isset($reportVariantStockMap[$vKey])) {
+                                                            $vQty = (int) $reportVariantStockMap[$vKey];
+                                                        } else {
+                                                            $vMatchedOpen = isset($whVariantStocks[$vKey]) ? (int) $whVariantStocks[$vKey]->total_qty : 0;
+                                                            if ($vMatchedOpen === 0 && (int) $wh->id === 1 && is_array($v) && isset($v['stock'])) {
+                                                                $vMatchedOpen = (int) $v['stock'];
+                                                            }
+                                                            $vQty = max(0, $vMatchedOpen
+                                                                  + (int) ($whVariantExtra[$vKey] ?? ($vColor !== '' ? ($whVariantExtra[$vColorKey] ?? 0) : 0)));
                                                         }
-                                                        $vQty = max(0, $vMatchedOpen
-                                                              + (int) ($whVariantExtra[$vKey] ?? ($vColor !== '' ? ($whVariantExtra[$vColorKey] ?? 0) : 0)));
                                                         $sumVQty += $vQty;
                                                         $variantRows[] = [
                                                             'label' => $vLabel,

@@ -190,7 +190,7 @@ class WarehouseStockController extends Controller
                 $vRaw = trim((string) ($r->variant_name ?? ''));
                 $lbl = '';
                 if (preg_match('/Size:\s*([^,]+),\s*Color:\s*([^)]+)/i', $vRaw, $m)) {
-                    $lbl = trim($m[1]) . ' (' . trim($m[2]) . ')';
+                    $lbl = strtolower(trim($m[1]) . ' (' . trim($m[2]) . ')');
                 } else {
                     $lbl = $this->normalizeVariantLabel($vRaw);
                 }
@@ -198,6 +198,32 @@ class WarehouseStockController extends Controller
                     $k = $r->warehouse_id . '_' . $r->product_id . '_' . $lbl;
                     $delta = ($r->type === 'add' ? 1 : -1) * (int) $r->qty;
                     $whVariantExtra[$k] = ($whVariantExtra[$k] ?? 0) + $delta;
+                }
+            }
+        } catch (\Exception $e) {}
+
+        // Use ReportingController::fetchItemStock() as single source of truth for variant-wise stock
+        $reportVariantStockMap = [];
+        try {
+            $reportingController = app(\App\Http\Controllers\ReportingController::class);
+            foreach ($warehouses as $whItem) {
+                $subReq = new Request(['warehouse_id' => $whItem->id]);
+                $resp = $reportingController->fetchItemStock($subReq);
+                $data = $resp->getData(true);
+                if (!empty($data['rows']) && is_array($data['rows'])) {
+                    foreach ($data['rows'] as $row) {
+                        $pid = $row['product_id'] ?? null;
+                        $vName = $row['variant_name'] ?? ($row['item_name'] ?? '');
+                        // Extract "Size | Color" or "Size (Color)" to match "size (color)"
+                        $lbl = '';
+                        if (preg_match('/\(([^)]+)\)\s*$/', $vName, $m)) {
+                            $lbl = $this->normalizeVariantLabel($m[1]);
+                        }
+                        if ($pid && $lbl !== '') {
+                            $rKey = $whItem->id . '_' . $pid . '_' . $lbl;
+                            $reportVariantStockMap[$rKey] = (float) ($row['closing_stock'] ?? ($row['stock_balance'] ?? 0));
+                        }
+                    }
                 }
             }
         } catch (\Exception $e) {}
@@ -210,6 +236,7 @@ class WarehouseStockController extends Controller
             'activeWarehouses',
             'whVariantStocks',
             'whVariantExtra',
+            'reportVariantStockMap',
             'search',
             'warehouseFilter'
         ));
