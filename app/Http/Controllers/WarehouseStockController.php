@@ -101,7 +101,7 @@ class WarehouseStockController extends Controller
             ->selectRaw('ref_id as warehouse_id, product_id, note, SUM(qty) as total_qty')
             ->groupBy('ref_id', 'product_id', 'note')
             ->get()
-            ->keyBy(fn ($m) => $m->warehouse_id . '_' . $m->product_id . '_' . $m->note);
+            ->keyBy(fn ($m) => $m->warehouse_id . '_' . $m->product_id . '_' . strtolower(trim((string) $m->note)));
 
         // Also include variant-wise Inward Gatepass & Purchase quantities
         $whVariantExtra = [];
@@ -254,7 +254,7 @@ class WarehouseStockController extends Controller
             }
         }
 
-        return $lbl;
+        return strtolower(trim($lbl));
     }
 
     public function show($id)

@@ -144,8 +144,8 @@
                                                         $vSize = is_array($v) ? trim((string) ($v['size'] ?? '')) : '';
                                                         $vColor = is_array($v) ? trim((string) ($v['color'] ?? $v['name'] ?? $v['variant_name'] ?? '')) : (string) $v;
                                                         $vLabel = trim($vSize . ($vColor !== '' ? " ({$vColor})" : ''));
-                                                        $vKey = $wh->id . '_' . $prod->id . '_' . $vLabel;
-                                                        $vColorKey = $wh->id . '_' . $prod->id . '_' . $vColor;
+                                                        $vKey = $wh->id . '_' . $prod->id . '_' . strtolower($vLabel);
+                                                        $vColorKey = $wh->id . '_' . $prod->id . '_' . strtolower($vColor);
                                                         $vMatchedOpen = isset($whVariantStocks[$vKey]) ? (int) $whVariantStocks[$vKey]->total_qty : 0;
                                                         $vQty = max(0, $vMatchedOpen
                                                               + (int) ($whVariantExtra[$vKey] ?? ($vColor !== '' ? ($whVariantExtra[$vColorKey] ?? 0) : 0)));
