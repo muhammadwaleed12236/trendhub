@@ -290,7 +290,7 @@ class POSController extends Controller
                         $totalStockPieces = $vBalance;
                     } else {
                         if ($warehouseId) {
-                            $whOpening = $matchedOpeningMap[$idx] ?? 0;
+                            $whOpening = $matchedOpeningMap[$idx] ?? ((int) $warehouseId === 1 ? $initial : 0);
                             $netMovement = $purchased - $sold + $returnedQty - $pReturned + $adjustments;
                             $vBalance = max(0, min($whPiecesTotal, $whOpening + $netMovement));
                         } else {
