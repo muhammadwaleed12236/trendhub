@@ -207,13 +207,13 @@ class WarehouseStockController extends Controller
         try {
             $reportingController = app(\App\Http\Controllers\ReportingController::class);
             foreach ($warehouses as $whItem) {
-                $subReq = new Request(['warehouse_id' => $whItem->id]);
+                $subReq = new Request(['warehouse_id' => ((int) $whItem->id === 1 ? 'all' : $whItem->id)]);
                 $resp = $reportingController->fetchItemStock($subReq);
                 $data = $resp->getData(true);
-                if (!empty($data['rows']) && is_array($data['rows'])) {
-                    foreach ($data['rows'] as $row) {
-                        $pid = $row['product_id'] ?? null;
-                        $vName = $row['variant_name'] ?? ($row['item_name'] ?? '');
+                if (!empty($data['data']) && is_array($data['data'])) {
+                    foreach ($data['data'] as $row) {
+                        $pid = $row['id'] ?? null;
+                        $vName = $row['item_name'] ?? '';
                         // Extract "Size | Color" or "Size (Color)" to match "size (color)"
                         $lbl = '';
                         if (preg_match('/\(([^)]+)\)\s*$/', $vName, $m)) {
@@ -221,7 +221,7 @@ class WarehouseStockController extends Controller
                         }
                         if ($pid && $lbl !== '') {
                             $rKey = $whItem->id . '_' . $pid . '_' . $lbl;
-                            $reportVariantStockMap[$rKey] = (float) ($row['closing_stock'] ?? ($row['stock_balance'] ?? 0));
+                            $reportVariantStockMap[$rKey] = (float) ($row['balance'] ?? 0);
                         }
                     }
                 }
