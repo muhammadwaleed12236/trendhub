@@ -1213,7 +1213,7 @@
                         <li class="nav-item">
                             @canany(['item.stock.report.view', 'purchase.report.view', 'sale.report.view',
                                 'customer.ledger.view', 'vendor.ledger.view', 'inventory.onhand.view', 'profit.loss.report.view',
-                                'recovery.report.view', 'payable.report.view', 'parties.balance.report.view', 'aging.report.view', 'balance.sheet.report.view', 'executive.report.view'])
+                                'recovery.report.view', 'payable.report.view', 'parties.balance.report.view', 'aging.report.view', 'balance.sheet.report.view', 'executive.report.view', 'user.sale.report.view'])
                                 <a href="#" class="nav-link">
                                     <i class="menu_icon fas fa-clipboard-list"></i>
                                     <span class="menu-title">Reports</span>
@@ -1221,6 +1221,9 @@
                                 </a>
                                 <div class="submenu">
                                     <ul class="submenu-item">
+                                        @can('user.sale.report.view')
+                                            <li><a href="{{ route('report.user_sale') }}"><i class="fa-solid fa-user-tag"></i><span>User-wise Sale Report</span></a></li>
+                                        @endcan
                                         @can('executive.report.view')
                                             <li><a href="{{ route('report.executive') }}"><i class="fa-solid fa-crown text-warning"></i>
                                                     Executive Report</a></li>

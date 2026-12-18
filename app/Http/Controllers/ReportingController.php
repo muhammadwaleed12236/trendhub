@@ -3051,4 +3051,94 @@ class ReportingController extends Controller
             'customers' => array_values($grouped)
         ]);
     }
+
+    public function user_sale_report()
+    {
+        $users = \App\Models\User::orderBy('name')->get();
+        return view('admin_panel.reporting.user_sale_report', compact('users'));
+    }
+
+    public function fetch_user_sale_report(Request $request)
+    {
+        $query = \App\Models\Sale::with('user');
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $startDt = \Carbon\Carbon::parse($request->start_date)->startOfDay();
+            $endDt   = \Carbon\Carbon::parse($request->end_date)->endOfDay();
+            $query->whereBetween('created_at', [$startDt, $endDt]);
+        }
+
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->user_id);
+        }
+
+        $sales = $query->get();
+
+        $grouped = [];
+        $grandBills = 0;
+        $grandItems = 0;
+        $grandGross = 0;
+        $grandDiscount = 0;
+        $grandNet = 0;
+        $grandCash = 0;
+        $grandCard = 0;
+
+        foreach ($sales as $sale) {
+            $uid = $sale->user_id ?? 0;
+            if (!isset($grouped[$uid])) {
+                $grouped[$uid] = [
+                    'user_id'         => $uid,
+                    'user_name'       => $sale->user->name ?? 'Unknown / System',
+                    'user_email'      => $sale->user->email ?? '-',
+                    'total_bills'     => 0,
+                    'total_items'     => 0,
+                    'gross_amount'    => 0,
+                    'discount_amount' => 0,
+                    'net_amount'      => 0,
+                    'cash_amount'     => 0,
+                    'card_amount'     => 0,
+                ];
+            }
+
+            $gross    = (float) ($sale->total_bill_amount ?? 0);
+            $discount = (float) ($sale->total_extradiscount ?? 0);
+            $net      = (float) ($sale->total_net ?? 0);
+            $cash     = max(0, (float) ($sale->cash ?? 0) - (float) ($sale->change ?? 0));
+            $card     = (float) ($sale->card ?? 0);
+            $items    = (int) ($sale->total_items ?? 0);
+
+            $grouped[$uid]['total_bills']     += 1;
+            $grouped[$uid]['total_items']     += $items;
+            $grouped[$uid]['gross_amount']    += $gross;
+            $grouped[$uid]['discount_amount'] += $discount;
+            $grouped[$uid]['net_amount']      += $net;
+            $grouped[$uid]['cash_amount']     += $cash;
+            $grouped[$uid]['card_amount']     += $card;
+
+            $grandBills    += 1;
+            $grandItems    += $items;
+            $grandGross    += $gross;
+            $grandDiscount += $discount;
+            $grandNet      += $net;
+            $grandCash     += $cash;
+            $grandCard     += $card;
+        }
+
+        // Sort by net_amount descending
+        usort($grouped, fn($a, $b) => $b['net_amount'] <=> $a['net_amount']);
+
+        return response()->json([
+            'rows' => array_values($grouped),
+            'summary' => [
+                'total_users'     => count($grouped),
+                'total_bills'     => $grandBills,
+                'total_items'     => $grandItems,
+                'gross_amount'    => round($grandGross, 2),
+                'discount_amount' => round($grandDiscount, 2),
+                'net_amount'      => round($grandNet, 2),
+                'cash_amount'     => round($grandCash, 2),
+                'card_amount'     => round($grandCard, 2),
+            ],
+        ]);
+    }
 }

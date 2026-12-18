@@ -514,6 +514,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('report/sale', [ReportingController::class, 'sale_report'])->middleware('permission:sale.report.view')->name('report.sale');
     Route::get('report/sale/fetch', [ReportingController::class, 'fetchsaleReport'])->middleware('permission:sale.report.view')->name('report.sale.fetch');
+    Route::get('report/user-sale', [ReportingController::class, 'user_sale_report'])->middleware('permission:user.sale.report.view')->name('report.user_sale');
+    Route::get('report/user-sale/fetch', [ReportingController::class, 'fetch_user_sale_report'])->middleware('permission:user.sale.report.view')->name('report.user_sale.fetch');
 
     Route::get('report/product-sale-customer-wise', [ReportingController::class, 'product_sale_customer_wise_report'])->middleware('permission:sale.report.view')->name('report.product_sale_customer_wise');
     Route::get('report/product-sale-customer-wise/fetch', [ReportingController::class, 'fetchProductSaleCustomerWise'])->middleware('permission:sale.report.view')->name('report.product_sale_customer_wise.fetch');
