@@ -21,6 +21,7 @@ Route::post('/pull-sales', [SyncController::class, 'exportSales'])->name('api.pu
 Route::post('/pull-purchases', [SyncController::class, 'exportPurchases'])->name('api.pull_purchases');
 Route::post('/pull-inward-gatepasses', [SyncController::class, 'exportInwardGatepasses'])->name('api.pull_inward_gatepasses');
 Route::post('/pull-stock-transfers', [SyncController::class, 'exportStockTransfers'])->name('api.pull_stock_transfers');
+Route::post('/pull-stock-adjustments', [SyncController::class, 'exportStockAdjustments'])->name('api.pull_stock_adjustments');
 Route::post('/pull-categories', [SyncController::class, 'exportCategories'])->name('api.pull_categories');
 Route::post('/pull-masters', [SyncController::class, 'exportMasters'])->name('api.pull_masters');
 Route::post('/pull-sale-returns', [SyncController::class, 'exportSaleReturns'])->name('api.pull_sale_returns');

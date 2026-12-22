@@ -1394,6 +1394,15 @@ class SyncController extends Controller
                 \Illuminate\Support\Facades\Log::warning('pullProducts: stock transfers pull skipped: ' . $t->getMessage());
             }
 
+            $pulledAdjustmentsCount = 0;
+            try {
+                $pullAdjRes = $this->pullStockAdjustmentsFromCloud($request);
+                $pullAdjData = $pullAdjRes->getData(true);
+                $pulledAdjustmentsCount = $pullAdjData['pulled_count'] ?? 0;
+            } catch (\Throwable $t) {
+                \Illuminate\Support\Facades\Log::warning('pullProducts: stock adjustments pull skipped: ' . $t->getMessage());
+            }
+
             $msgParts = [];
             if ($catAdded > 0) $msgParts[] = "{$catAdded} categories synced";
             if ($subAdded > 0) $msgParts[] = "{$subAdded} subcategories synced";
@@ -1940,6 +1949,122 @@ class SyncController extends Controller
             'status' => 'success',
             'count' => count($transfers),
             'transfers' => $transfers
+        ]);
+    }
+
+    /**
+     * Pull stock adjustments (type = 'adjustment') from cloud.
+     */
+    public function pullStockAdjustmentsFromCloud(Request $request = null)
+    {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $syncToken = $this->getSyncToken();
+
+        try {
+            $response = Http::timeout(45)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'X-Sync-Token' => $syncToken,
+                    'Accept' => 'application/json'
+                ])
+                ->post($cloudSyncUrl . '/api/pull-stock-adjustments', [
+                    'limit' => 300
+                ]);
+
+            if (!$response->successful()) {
+                return response()->json([
+                    'status' => 'warning',
+                    'message' => 'Cloud stock adjustments pull skipped: status ' . $response->status(),
+                    'pulled_count' => 0
+                ]);
+            }
+
+            $data = $response->json();
+            $cloudAdjs = $data['adjustments'] ?? [];
+            if (empty($cloudAdjs)) {
+                return response()->json(['status' => 'success', 'pulled_count' => 0]);
+            }
+
+            $pulled = 0;
+            DB::beginTransaction();
+            foreach ($cloudAdjs as $adj) {
+                $prodCode = $adj['product_code'] ?? null;
+                $localProd = $prodCode ? Product::where('item_code', $prodCode)->first() : null;
+                if (!$localProd) {
+                    continue;
+                }
+
+                $qty = (float) ($adj['qty'] ?? 0);
+                $note = $adj['note'] ?? null;
+                $createdAt = $adj['created_at'] ?? now();
+
+                $exists = DB::table('stock_movements')
+                    ->where('product_id', $localProd->id)
+                    ->where('type', 'adjustment')
+                    ->where('qty', $qty)
+                    ->where('note', $note)
+                    ->where('created_at', $createdAt)
+                    ->exists();
+                if ($exists) {
+                    continue;
+                }
+
+                DB::table('stock_movements')->insert([
+                    'product_id' => $localProd->id,
+                    'type' => 'adjustment',
+                    'qty' => $qty,
+                    'ref_type' => $adj['ref_type'] ?? 'ADJUSTMENT',
+                    'ref_id' => $adj['ref_id'] ?? null,
+                    'note' => $note,
+                    'created_at' => $createdAt,
+                    'updated_at' => $adj['updated_at'] ?? $createdAt,
+                ]);
+                $pulled++;
+            }
+            DB::commit();
+
+            return response()->json(['status' => 'success', 'pulled_count' => $pulled]);
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull stock adjustments: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Runs on the cloud server to export stock adjustments down to local.
+     */
+    public function exportStockAdjustments(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $limit = min(500, max(1, (int) $request->input('limit', 300)));
+        $adjustments = DB::table('stock_movements')
+            ->where('type', 'adjustment')
+            ->orderBy('id', 'desc')
+            ->limit($limit)
+            ->get()
+            ->map(function ($m) {
+                $data = (array) $m;
+                $prod = Product::find($m->product_id);
+                $data['product_code'] = $prod ? $prod->item_code : null;
+                return $data;
+            })
+            ->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'count' => count($adjustments),
+            'adjustments' => $adjustments
         ]);
     }
 
