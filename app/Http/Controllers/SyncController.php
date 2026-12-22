@@ -1385,6 +1385,15 @@ class SyncController extends Controller
                 \Illuminate\Support\Facades\Log::warning('pullProducts: inward gatepasses pull skipped: ' . $t->getMessage());
             }
 
+            $pulledTransfersCount = 0;
+            try {
+                $pullTrRes = $this->pullStockTransfersFromCloud($request);
+                $pullTrData = $pullTrRes->getData(true);
+                $pulledTransfersCount = $pullTrData['pulled_count'] ?? 0;
+            } catch (\Throwable $t) {
+                \Illuminate\Support\Facades\Log::warning('pullProducts: stock transfers pull skipped: ' . $t->getMessage());
+            }
+
             $msgParts = [];
             if ($catAdded > 0) $msgParts[] = "{$catAdded} categories synced";
             if ($subAdded > 0) $msgParts[] = "{$subAdded} subcategories synced";
@@ -1772,6 +1781,156 @@ class SyncController extends Controller
             'status' => 'success',
             'count' => count($gatepasses),
             'inward_gatepasses' => $gatepasses
+        ]);
+    }
+
+    /**
+     * Pull stock transfers and their variant-wise TRANSFER_IN / TRANSFER_OUT movements from cloud.
+     */
+    public function pullStockTransfersFromCloud(Request $request = null)
+    {
+        if (!$this->isSyncEnabled()) {
+            return $this->syncPausedResponse();
+        }
+
+        $cloudSyncUrl = $this->getCloudSyncUrl();
+        $syncToken = $this->getSyncToken();
+
+        try {
+            $response = Http::timeout(45)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'X-Sync-Token' => $syncToken,
+                    'Accept' => 'application/json'
+                ])
+                ->post($cloudSyncUrl . '/api/pull-stock-transfers', [
+                    'limit' => 200
+                ]);
+
+            if (!$response->successful()) {
+                return response()->json([
+                    'status' => 'warning',
+                    'message' => 'Cloud stock transfers pull skipped: status ' . $response->status(),
+                    'pulled_count' => 0
+                ]);
+            }
+
+            $data = $response->json();
+            $cloudTransfers = $data['transfers'] ?? [];
+            if (empty($cloudTransfers)) {
+                return response()->json(['status' => 'success', 'pulled_count' => 0]);
+            }
+
+            $pulled = 0;
+            DB::beginTransaction();
+            foreach ($cloudTransfers as $tData) {
+                $prodCode = $tData['product_code'] ?? null;
+                $localProd = $prodCode ? Product::where('item_code', $prodCode)->first() : null;
+                if (!$localProd) {
+                    continue;
+                }
+
+                $fromWh = !empty($tData['from_warehouse_name'])
+                    ? \App\Models\Warehouse::where('warehouse_name', $tData['from_warehouse_name'])->first()
+                    : null;
+                $toWh = !empty($tData['to_warehouse_name'])
+                    ? \App\Models\Warehouse::where('warehouse_name', $tData['to_warehouse_name'])->first()
+                    : null;
+
+                $fromWhId = $fromWh ? $fromWh->id : ($tData['from_warehouse_id'] ?? null);
+                $toWhId = !empty($tData['to_shop']) ? null : ($toWh ? $toWh->id : ($tData['to_warehouse_id'] ?? null));
+                $qty = (float) ($tData['quantity'] ?? 0);
+                $createdAt = $tData['created_at'] ?? now();
+
+                // Avoid duplicate import by matching key fields
+                $exists = \App\Models\StockTransfer::where('product_id', $localProd->id)
+                    ->where('from_warehouse_id', $fromWhId)
+                    ->where('to_warehouse_id', $toWhId)
+                    ->where('quantity', $qty)
+                    ->where('created_at', $createdAt)
+                    ->exists();
+                if ($exists) {
+                    continue;
+                }
+
+                $transfer = \App\Models\StockTransfer::create([
+                    'from_warehouse_id' => $fromWhId,
+                    'to_warehouse_id' => $toWhId,
+                    'to_shop' => (bool) ($tData['to_shop'] ?? false),
+                    'product_id' => $localProd->id,
+                    'quantity' => $qty,
+                    'remarks' => $tData['remarks'] ?? 'Synced from Cloud',
+                ]);
+                if (!empty($tData['created_at'])) {
+                    $transfer->created_at = $tData['created_at'];
+                    $transfer->updated_at = $tData['updated_at'] ?? $tData['created_at'];
+                    $transfer->save();
+                }
+
+                $movements = $tData['movements'] ?? [];
+                foreach ($movements as $m) {
+                    DB::table('stock_movements')->insert([
+                        'product_id' => $localProd->id,
+                        'type' => $m['type'],
+                        'qty' => $m['qty'],
+                        'ref_type' => $m['ref_type'],
+                        'ref_id' => $transfer->id,
+                        'note' => $m['note'] ?? null,
+                        'created_at' => $m['created_at'] ?? $createdAt,
+                        'updated_at' => $m['updated_at'] ?? $createdAt,
+                    ]);
+                }
+
+                $pulled++;
+            }
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'pulled_count' => $pulled
+            ]);
+        } catch (\Throwable $t) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to pull stock transfers: ' . $t->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Runs on the cloud server to export stock transfers and their variant movements.
+     */
+    public function exportStockTransfers(Request $request)
+    {
+        $token = $request->header('X-Sync-Token') ?? $request->input('sync_token');
+        if ($token !== $this->getSyncToken()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized sync request.'], 401);
+        }
+
+        $limit = min(500, max(1, (int) $request->input('limit', 200)));
+        $transfers = \App\Models\StockTransfer::orderBy('id', 'desc')->limit($limit)->get()->map(function ($t) {
+            $data = $t->toArray();
+            $prod = Product::find($t->product_id);
+            $fromWh = $t->from_warehouse_id ? \App\Models\Warehouse::find($t->from_warehouse_id) : null;
+            $toWh = $t->to_warehouse_id ? \App\Models\Warehouse::find($t->to_warehouse_id) : null;
+
+            $data['product_code'] = $prod ? $prod->item_code : null;
+            $data['from_warehouse_name'] = $fromWh ? $fromWh->warehouse_name : null;
+            $data['to_warehouse_name'] = $toWh ? $toWh->warehouse_name : null;
+            $data['movements'] = DB::table('stock_movements')
+                ->where('ref_id', $t->id)
+                ->whereIn('ref_type', ['TRANSFER_IN', 'TRANSFER_OUT'])
+                ->get()
+                ->toArray();
+
+            return $data;
+        })->toArray();
+
+        return response()->json([
+            'status' => 'success',
+            'count' => count($transfers),
+            'transfers' => $transfers
         ]);
     }
 
