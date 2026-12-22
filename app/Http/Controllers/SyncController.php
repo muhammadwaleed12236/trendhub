@@ -2023,6 +2023,37 @@ class SyncController extends Controller
                     'created_at' => $createdAt,
                     'updated_at' => $adj['updated_at'] ?? $createdAt,
                 ]);
+
+                // Also sync into stock_adjustments so POS (which reads stock_adjustments per warehouse) sees it
+                if ($note && preg_match('/Warehouse #(\d+)/', $note, $wm)) {
+                    $adjWhId = (int) $wm[1];
+                    $variantName = null;
+                    if (preg_match('/Variant:\s*([^|]+)/', $note, $vm)) {
+                        $variantName = trim($vm[1]);
+                    }
+                    $adjType = $qty >= 0 ? 'add' : 'subtract';
+                    $adjQty = abs($qty);
+                    $saExists = DB::table('stock_adjustments')
+                        ->where('product_id', $localProd->id)
+                        ->where('warehouse_id', $adjWhId)
+                        ->where('type', $adjType)
+                        ->where('qty', $adjQty)
+                        ->where('variant_name', $variantName)
+                        ->where('created_at', $createdAt)
+                        ->exists();
+                    if (!$saExists) {
+                        DB::table('stock_adjustments')->insert([
+                            'warehouse_id' => $adjWhId,
+                            'product_id' => $localProd->id,
+                            'variant_name' => $variantName,
+                            'type' => $adjType,
+                            'qty' => $adjQty,
+                            'reason' => 'Synced from Cloud',
+                            'created_at' => $createdAt,
+                            'updated_at' => $adj['updated_at'] ?? $createdAt,
+                        ]);
+                    }
+                }
                 $pulled++;
             }
             DB::commit();
