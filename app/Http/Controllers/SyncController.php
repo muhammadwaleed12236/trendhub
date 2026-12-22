@@ -1842,14 +1842,23 @@ class SyncController extends Controller
                 $qty = (float) ($tData['quantity'] ?? 0);
                 $createdAt = $tData['created_at'] ?? now();
 
-                // Avoid duplicate import by matching key fields
-                $exists = \App\Models\StockTransfer::where('product_id', $localProd->id)
+                // Avoid duplicate import by matching key fields + variant note
+                $firstNote = $tData['movements'][0]['note'] ?? null;
+                $existsQuery = \App\Models\StockTransfer::where('product_id', $localProd->id)
                     ->where('from_warehouse_id', $fromWhId)
                     ->where('to_warehouse_id', $toWhId)
                     ->where('quantity', $qty)
-                    ->where('created_at', $createdAt)
-                    ->exists();
-                if ($exists) {
+                    ->where('created_at', $createdAt);
+                if ($firstNote !== null) {
+                    $existsQuery->whereExists(function ($q) use ($firstNote) {
+                        $q->select(DB::raw(1))
+                            ->from('stock_movements')
+                            ->whereColumn('stock_movements.ref_id', 'stock_transfers.id')
+                            ->whereIn('stock_movements.ref_type', ['TRANSFER_IN', 'TRANSFER_OUT'])
+                            ->where('stock_movements.note', $firstNote);
+                    });
+                }
+                if ($existsQuery->exists()) {
                     continue;
                 }
 
