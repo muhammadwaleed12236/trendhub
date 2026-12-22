@@ -193,7 +193,29 @@ class ReportingController extends Controller
                 $adjList = $adjQuery->select('qty', 'note')->get();
 
                 $transferNet = 0;
+                $transferMovs = collect();
                 if ($warehouseId && $warehouseId !== 'all') {
+                    $tMovQuery = DB::table('stock_movements as sm')
+                        ->join('stock_transfers as st', 'st.id', '=', 'sm.ref_id')
+                        ->where('sm.product_id', $product->id)
+                        ->where(function ($q) use ($warehouseId) {
+                            $q->where(function ($sub) use ($warehouseId) {
+                                $sub->where('sm.ref_type', 'TRANSFER_IN')->where('st.to_warehouse_id', $warehouseId);
+                            })->orWhere(function ($sub) use ($warehouseId) {
+                                $sub->where('sm.ref_type', 'TRANSFER_OUT')->where('st.from_warehouse_id', $warehouseId);
+                            });
+                        });
+                    if ($dateFrom) $tMovQuery->whereDate('st.created_at', '>=', $dateFrom);
+                    if ($dateTo)   $tMovQuery->whereDate('st.created_at', '<=', $dateTo);
+                    $transferMovs = $tMovQuery->select('sm.qty', 'sm.note')->get();
+
+                    $matchedTransferTotal = 0;
+                    foreach ($transferMovs as $tm) {
+                        if ($tm->note && !str_starts_with($tm->note, 'Transfer ')) {
+                            $matchedTransferTotal += (float) $tm->qty;
+                        }
+                    }
+
                     $tOutQuery = DB::table('stock_transfers')
                         ->where('product_id', $product->id)
                         ->where('from_warehouse_id', $warehouseId);
@@ -208,7 +230,7 @@ class ReportingController extends Controller
                         $tOutQuery->whereDate('created_at', '<=', $dateTo);
                         $tInQuery->whereDate('created_at', '<=', $dateTo);
                     }
-                    $transferNet = (float) $tInQuery->sum('quantity') - (float) $tOutQuery->sum('quantity');
+                    $transferNet = ((float) $tInQuery->sum('quantity') - (float) $tOutQuery->sum('quantity')) - $matchedTransferTotal;
                 }
 
                 $saleIds = $returnsList->pluck('sale_id')->unique()->toArray();
@@ -347,6 +369,13 @@ class ReportingController extends Controller
                     foreach ($adjList as $adjItem) {
                         if ($this->matchAdjustmentToVariant($adjItem, $v)) {
                             $adjustments += (float) $adjItem->qty;
+                        }
+                    }
+                    if (isset($transferMovs) && $transferMovs->isNotEmpty()) {
+                        foreach ($transferMovs as $tItem) {
+                            if ($tItem->note && !str_starts_with($tItem->note, 'Transfer ') && $this->matchAdjustmentToVariant($tItem, $v)) {
+                                $adjustments += (float) $tItem->qty;
+                            }
                         }
                     }
                     if ($transferNet != 0) {

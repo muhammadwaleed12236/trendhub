@@ -1127,36 +1127,6 @@ class SyncController extends Controller
             \Illuminate\Support\Facades\Log::warning('pullProducts: masters pull skipped: ' . $t->getMessage());
         }
 
-        // 1. Pull latest sales from cloud first so local stock deductions stay completely in sync
-        $pulledSalesCount = 0;
-        try {
-            $pullSalesRes = $this->pullSalesFromCloud($request);
-            $pullSalesData = $pullSalesRes->getData(true);
-            $pulledSalesCount = $pullSalesData['pulled_count'] ?? 0;
-        } catch (\Throwable $t) {
-            \Illuminate\Support\Facades\Log::warning('pullProducts: sales pull skipped: ' . $t->getMessage());
-        }
-
-        // 2. Pull latest purchases from cloud so local purchases & variant stocks stay in sync
-        $pulledPurchasesCount = 0;
-        try {
-            $pullPurRes = $this->pullPurchasesFromCloud($request);
-            $pullPurData = $pullPurRes->getData(true);
-            $pulledPurchasesCount = $pullPurData['pulled_count'] ?? 0;
-        } catch (\Throwable $t) {
-            \Illuminate\Support\Facades\Log::warning('pullProducts: purchases pull skipped: ' . $t->getMessage());
-        }
-
-        // 2b. Pull latest inward gatepasses from cloud
-        $pulledInwardCount = 0;
-        try {
-            $pullInwRes = $this->pullInwardGatepassesFromCloud($request);
-            $pullInwData = $pullInwRes->getData(true);
-            $pulledInwardCount = $pullInwData['pulled_count'] ?? 0;
-        } catch (\Throwable $t) {
-            \Illuminate\Support\Facades\Log::warning('pullProducts: inward gatepasses pull skipped: ' . $t->getMessage());
-        }
-
         try {
             $productsData = [];
             $page = 1;
@@ -1385,6 +1355,35 @@ class SyncController extends Controller
                 }
             }
             DB::commit();
+
+            // Pull sales, purchases, and inward gatepasses AFTER products are synced
+            // so newly created cloud products (e.g. from Quick Purchase) exist locally first.
+            $pulledSalesCount = 0;
+            try {
+                $pullSalesRes = $this->pullSalesFromCloud($request);
+                $pullSalesData = $pullSalesRes->getData(true);
+                $pulledSalesCount = $pullSalesData['pulled_count'] ?? 0;
+            } catch (\Throwable $t) {
+                \Illuminate\Support\Facades\Log::warning('pullProducts: sales pull skipped: ' . $t->getMessage());
+            }
+
+            $pulledPurchasesCount = 0;
+            try {
+                $pullPurRes = $this->pullPurchasesFromCloud($request);
+                $pullPurData = $pullPurRes->getData(true);
+                $pulledPurchasesCount = $pullPurData['pulled_count'] ?? 0;
+            } catch (\Throwable $t) {
+                \Illuminate\Support\Facades\Log::warning('pullProducts: purchases pull skipped: ' . $t->getMessage());
+            }
+
+            $pulledInwardCount = 0;
+            try {
+                $pullInwRes = $this->pullInwardGatepassesFromCloud($request);
+                $pullInwData = $pullInwRes->getData(true);
+                $pulledInwardCount = $pullInwData['pulled_count'] ?? 0;
+            } catch (\Throwable $t) {
+                \Illuminate\Support\Facades\Log::warning('pullProducts: inward gatepasses pull skipped: ' . $t->getMessage());
+            }
 
             $msgParts = [];
             if ($catAdded > 0) $msgParts[] = "{$catAdded} categories synced";

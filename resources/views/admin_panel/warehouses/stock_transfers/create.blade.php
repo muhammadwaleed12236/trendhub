@@ -102,6 +102,18 @@
     $(document).ready(function() {
         let availableProducts = [];
 
+        function initProductSelect2($el) {
+            if ($.fn.select2) {
+                $el.select2({
+                    width: '100%',
+                    placeholder: 'Search & Select Product',
+                    allowClear: true
+                });
+            }
+        }
+
+        initProductSelect2($('.product-select'));
+
         // 1. Fetch Products when Warehouse Changes
         $('#from_warehouse_id').change(function() {
             var warehouseId = $(this).val();
@@ -147,6 +159,7 @@
                     });
                 }
                 $(this).html(options);
+                initProductSelect2($(this));
 
                 // If previous selection is no longer valid, clear stock/qty
                 if (!availableProducts.find(p => p.id == currentVal)) {
@@ -254,7 +267,7 @@
             } else {
                 // Clear the last remaining row instead of removing it
                 var row = $(this).closest('tr');
-                row.find('select').val('');
+                row.find('select').val('').trigger('change.select2');
                 row.find('input').val('');
                 row.find('.stock').val('');
                 row.find('.quantity').removeClass('is-invalid');
@@ -298,7 +311,9 @@
                     </td>
                 </tr>
             `;
-            $('#product_body').append(row);
+            var $newRow = $(row);
+            $('#product_body').append($newRow);
+            initProductSelect2($newRow.find('.product-select'));
         }
     });
 </script>
