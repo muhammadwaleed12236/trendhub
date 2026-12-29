@@ -338,6 +338,10 @@ class POSController extends Controller
                     ];
                 }
 
+                if ($warehouseId && $totalStockPieces > $whPiecesTotal) {
+                    $totalStockPieces = $whPiecesTotal;
+                }
+
                 $totalStockDisplay = $totalStockPieces;
                 if (($p->size_mode === 'by_cartons' || $p->size_mode === 'by_size') && $ppb > 1) {
                     $boxes = floor($totalStockPieces / $ppb);
