@@ -122,12 +122,19 @@ class POSController extends Controller
                     $adjList = DB::table('stock_adjustments')
                         ->where('product_id', $p->id)
                         ->where('warehouse_id', $warehouseId)
-                        ->select('type', 'qty', 'variant_name')
+                        ->select('type', 'qty', 'variant_name', 'variant_key')
                         ->get()
-                        ->map(fn ($r) => (object) [
-                            'qty' => ($r->type === 'add' ? 1 : -1) * (float) $r->qty,
-                            'note' => $r->variant_name,
-                        ]);
+                        ->map(function ($r) {
+                            $note = (string) ($r->variant_name ?? '');
+                            if (!str_contains($note, '(') && !empty($r->variant_key) && str_contains($r->variant_key, '|')) {
+                                $parts = explode('|', $r->variant_key, 3);
+                                $note = trim($parts[0]) . ' (Size: ' . trim($parts[1] ?? '') . ', Color: ' . trim($parts[2] ?? '') . ')';
+                            }
+                            return (object) [
+                                'qty' => ($r->type === 'add' ? 1 : -1) * (float) $r->qty,
+                                'note' => $note,
+                            ];
+                        });
                 } else {
                     $adjList = DB::table('stock_movements')
                         ->where('product_id', $p->id)

@@ -211,6 +211,8 @@ class WarehouseStockController extends Controller
                 $resp = $reportingController->fetchItemStock($subReq);
                 $data = $resp->getData(true);
                 if (!empty($data['data']) && is_array($data['data'])) {
+                    $perProdRows = [];
+                    $perProdSum = [];
                     foreach ($data['data'] as $row) {
                         $pid = $row['id'] ?? null;
                         $vName = $row['item_name'] ?? '';
@@ -220,8 +222,17 @@ class WarehouseStockController extends Controller
                             $lbl = $this->normalizeVariantLabel($m[1]);
                         }
                         if ($pid && $lbl !== '') {
+                            $bal = (float) ($row['balance'] ?? 0);
                             $rKey = $whItem->id . '_' . $pid . '_' . $lbl;
-                            $reportVariantStockMap[$rKey] = (float) ($row['balance'] ?? 0);
+                            $perProdRows[$pid][$rKey] = $bal;
+                            $perProdSum[$pid] = ($perProdSum[$pid] ?? 0) + $bal;
+                        }
+                    }
+                    foreach ($perProdRows as $pid => $rowsMap) {
+                        if (($perProdSum[$pid] ?? 0) > 0) {
+                            foreach ($rowsMap as $rKey => $bal) {
+                                $reportVariantStockMap[$rKey] = $bal;
+                            }
                         }
                     }
                 }

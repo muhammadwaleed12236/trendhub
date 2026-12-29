@@ -347,7 +347,7 @@ class StockAdjustmentController extends Controller
             $adjList = DB::table('stock_movements')
                 ->where('product_id', $product->id)
                 ->where('type', 'adjustment')
-                ->whereNotIn('ref_type', ['INIT'])
+                ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK'])
                 ->select('qty', 'note')
                 ->get();
 
@@ -477,8 +477,27 @@ class StockAdjustmentController extends Controller
         $vSize  = strtolower(trim($variant['size'] ?? '-'));
         $vColor = strtolower(trim($variant['color'] ?? '-'));
 
+        // 0. If note contains explicit "Size: X" or "Color: Y", match against those exact fields
+        if (preg_match('/\(([^)]+)\)/', $note, $parenMatch) && (stripos($parenMatch[1], 'size:') !== false || stripos($parenMatch[1], 'color:') !== false)) {
+            $attrStr = $parenMatch[1];
+            $noteSize = '';
+            $noteColor = '';
+            if (preg_match('/size:\s*([^,)]+)/i', $attrStr, $sm)) {
+                $noteSize = strtolower(trim($sm[1]));
+            }
+            if (preg_match('/color:\s*([^,)]+)/i', $attrStr, $cm)) {
+                $noteColor = strtolower(trim($cm[1]));
+            }
+            $sizeMatch = ($vSize === '-' || $vSize === '') ? ($noteSize === '' || $noteSize === '-') : ($noteSize === $vSize);
+            $colorMatch = ($vColor === '-' || $vColor === '') ? ($noteColor === '' || $noteColor === '-') : ($noteColor === $vColor);
+            return $sizeMatch && $colorMatch;
+        }
+
+        // Strip "Warehouse #N |" prefix so warehouse IDs don't falsely match numeric sizes like "1"
+        $cleanNote = preg_replace('/warehouse\s*#\d+\s*\|?/i', '', $note);
+
         // 1. If note contains explicit Variant name: "Variant: <name>"
-        if (preg_match('/variant:\s*([^|\(]+)/i', $note, $matches)) {
+        if (preg_match('/variant:\s*([^|\(]+)/i', $cleanNote, $matches)) {
             $noteVariantName = strtolower(trim($matches[1]));
             if (!empty($vName) && $noteVariantName !== $vName) {
                 return false;
@@ -486,11 +505,11 @@ class StockAdjustmentController extends Controller
             if (!empty($vName) && $noteVariantName === $vName) {
                 $sizeMatch = true;
                 if ($vSize !== '-' && !empty($vSize)) {
-                    $sizeMatch = preg_match('/\b' . preg_quote($vSize, '/') . '\b/i', $note) === 1;
+                    $sizeMatch = preg_match('/\b' . preg_quote($vSize, '/') . '\b/i', $cleanNote) === 1;
                 }
                 $colorMatch = true;
                 if ($vColor !== '-' && !empty($vColor)) {
-                    $colorMatch = preg_match('/\b' . preg_quote($vColor, '/') . '\b/i', $note) === 1;
+                    $colorMatch = preg_match('/\b' . preg_quote($vColor, '/') . '\b/i', $cleanNote) === 1;
                 }
                 return $sizeMatch && $colorMatch;
             }
