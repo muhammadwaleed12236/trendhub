@@ -184,7 +184,7 @@ class ReportingController extends Controller
                 $adjQuery = DB::table('stock_movements')
                     ->where('product_id', $product->id)
                     ->where('type', 'adjustment')
-                    ->whereNotIn('ref_type', ['INIT']);
+                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK']);
                 if ($warehouseId && $warehouseId !== 'all') {
                     $adjQuery->where('note', 'like', "%Warehouse #{$warehouseId}%");
                 }
@@ -497,7 +497,7 @@ class ReportingController extends Controller
                 $adjQuery = DB::table('stock_movements')
                     ->where('product_id', $product->id)
                     ->where('type', 'adjustment')
-                    ->whereNotIn('ref_type', ['INIT']);
+                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK']);
                 if ($warehouseId && $warehouseId !== 'all') {
                     $adjQuery->where('note', 'like', "%Warehouse #{$warehouseId}%");
                 }

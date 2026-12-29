@@ -645,7 +645,7 @@
                                                         <th class="text-uppercase text-muted p-1" style="width: 100px; font-size: 11px;">Size</th>
                                                         <th class="text-uppercase text-muted p-1" style="width: 100px; font-size: 11px;">Color</th>
                                                         <th class="text-uppercase text-muted p-1" style="width: 90px; font-size: 11px;">Unit</th>
-                                                        <th class="text-uppercase text-muted p-1 text-center d-none" style="width: 110px; font-size: 11px;">Initial Stock</th>
+                                                        <th class="text-uppercase text-muted p-1 text-center" style="width: 110px; font-size: 11px;">Initial Stock</th>
                                                         <th class="text-uppercase text-muted p-1 text-center conv-col" id="convFactorHeader" style="width: 110px; font-size: 11px;">Pcs / Carton</th>
                                                         <th class="text-uppercase text-muted p-1 text-center piece-wt-only-col" style="width: 110px; font-size: 11px;">Piece Wt (g)</th>
                                                         <th class="text-uppercase text-muted p-1" style="width: 110px; font-size: 11px;">Sale Price</th>
@@ -1052,7 +1052,7 @@
                             <option value="Dozen">Dzn</option>
                         </select>
                     </td>
-                    <td class="p-1 d-none">
+                    <td class="p-1">
                         <input type="number" class="form-control-pro form-control-sm text-center fw-bold text-primary" name="variant_stock[]" step="any" value="0" placeholder="0" title="${isCartonMode ? 'Initial Stock (Cartons)' : 'Initial Stock'}">
                     </td>
                     <td class="p-0 conv-col">
@@ -1217,7 +1217,7 @@
                             <option value="Dozen">Dzn</option>
                         </select>
                     </td>
-                    <td class="p-1 d-none">
+                    <td class="p-1">
                         <input type="number" class="form-control-pro form-control-sm text-center fw-bold text-primary stock-input" name="variant_stock[]" step="any" value="0" placeholder="0" title="${isCartonMode ? 'Initial Stock (Cartons)' : 'Initial Stock'}" ${variantMode === 'weight' ? 'readonly style="background:#f8f9ff;color:#0d6efd;font-weight:bold;"' : ''}>
                     </td>
                     <td class="p-0 conv-col">

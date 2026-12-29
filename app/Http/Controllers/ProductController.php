@@ -722,7 +722,7 @@ class ProductController extends Controller
                 $adjList = DB::table('stock_movements')
                     ->where('product_id', $product->id)
                     ->where('type', 'adjustment')
-                    ->whereNotIn('ref_type', ['INIT'])
+                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK'])
                     ->select('qty', 'note')
                     ->get();
 
@@ -1191,9 +1191,11 @@ class ProductController extends Controller
                 'updated_at' => now(),
             ]);
 
+            $mainWarehouseId = $request->warehouse_id ?? (\App\Models\Warehouse::first()->id ?? 1);
+
             // Create Warehouse Stock
             WarehouseStock::create([
-                'warehouse_id' => $request->warehouse_id ?? (\App\Models\Warehouse::first()->id ?? 1), // Default to first warehouse if not selected
+                'warehouse_id' => $mainWarehouseId, // Default to first warehouse if not selected
                 'product_id' => $product->id,
                 'quantity' => $boxesQuantity ?? 0,
                 'total_pieces' => $totalStockQty,
@@ -1202,13 +1204,44 @@ class ProductController extends Controller
 
             // Log Stock Movement (Initial)
             if ($totalStockQty > 0) {
-                StockMovement::create([
-                    'product_id' => $product->id,
-                    'type' => 'adjustment',
-                    'qty' => $totalStockQty,
-                    'ref_type' => 'INIT',
-                    'note' => 'Initial Stock',
-                ]);
+                if (count($variants) > 0) {
+                    foreach ($variants as $v) {
+                        $vQty = (float) ($v['stock'] ?? 0);
+                        if ($mode === 'by_cartons') {
+                            $vRaw = (string) ($v['stock'] ?? '0');
+                            $vConv = (float) ($v['conv_factor'] ?? 1);
+                            if (strpos($vRaw, '.') !== false) {
+                                $parts = explode('.', $vRaw);
+                                $vQty = ((int)($parts[0] ?? 0) * $vConv) + (int)($parts[1] ?? 0);
+                            } else {
+                                $vQty = $vQty * $vConv;
+                            }
+                        }
+                        if ($vQty > 0) {
+                            $vSize = trim((string) ($v['size'] ?? ''));
+                            $vColor = trim((string) ($v['color'] ?? ''));
+                            $vLabel = ($vSize !== '' && $vSize !== '-' && $vColor !== '' && $vColor !== '-')
+                                ? "{$vSize} ({$vColor})"
+                                : (($vSize !== '' && $vSize !== '-') ? $vSize : (($vColor !== '' && $vColor !== '-') ? $vColor : ($v['name'] ?? 'Default')));
+                            StockMovement::create([
+                                'product_id' => $product->id,
+                                'type' => 'adjustment',
+                                'qty' => $vQty,
+                                'ref_type' => 'OPENING_STOCK',
+                                'ref_id' => $mainWarehouseId,
+                                'note' => $vLabel,
+                            ]);
+                        }
+                    }
+                } else {
+                    StockMovement::create([
+                        'product_id' => $product->id,
+                        'type' => 'adjustment',
+                        'qty' => $totalStockQty,
+                        'ref_type' => 'INIT',
+                        'note' => 'Initial Stock',
+                    ]);
+                }
             }
 
             // Upload Website Gallery Images
@@ -2179,7 +2212,7 @@ class ProductController extends Controller
         $adjList = DB::table('stock_movements')
             ->where('product_id', $product->id)
             ->where('type', 'adjustment')
-            ->whereNotIn('ref_type', ['INIT'])
+            ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK'])
             ->select('qty', 'note')
             ->get();
 
