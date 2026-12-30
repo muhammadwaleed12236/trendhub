@@ -302,6 +302,9 @@
                     <tr>
                         <th class="text-center" style="width: 60px;">#</th>
                         <th class="text-start">Vendor Name</th>
+                        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                            <th class="text-start">Branch</th>
+                        @endif
                         <th class="text-start">Contact Phone</th>
                         <th class="text-start">Opening Balance</th>
                         <th class="text-start">Address</th>
@@ -320,6 +323,9 @@
                                     <span class="fw-semibold text-dark">{{ $v->name }}</span>
                                 </div>
                             </td>
+                            @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                <td><span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2">{{ $v->branch->name ?? 'Main Branch' }}</span></td>
+                            @endif
                             <td>
                                 @if ($v->phone)
                                     <span class="badge bg-light text-dark border px-2 py-1"><i class="fas fa-phone-alt me-1 text-muted"></i>{{ $v->phone }}</span>
@@ -417,6 +423,9 @@
                 </div>
 
                 <div class="modal-body p-4">
+                    <div class="row mb-2">
+                        @include('admin_panel.vochers.partials.branch_select')
+                    </div>
                     <div class="mb-3">
                         <label for="vname" class="form-label fw-semibold text-dark small">Vendor Name <span class="text-danger">*</span></label>
                         <input type="text" class="form-control px-3 py-2" name="name" id="vname" placeholder="Enter vendor name..." required style="border-radius: 10px; border: 1.5px solid #cbd5e1;" />

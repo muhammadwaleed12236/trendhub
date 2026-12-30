@@ -552,6 +552,22 @@
                 <small class="text-muted fw-medium">Process new sales, returns, and product exchanges in one place</small>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
+                @if(auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('super admin') || auth()->user()->hasRole('super-admin')))
+                    @php
+                        $__posBranches = \App\Models\Branch::orderBy('name')->get();
+                    @endphp
+                    <div class="d-flex align-items-center bg-white px-2 py-1 rounded-3 border shadow-sm gap-2" style="font-size: 13px;">
+                        <i class="fas fa-code-branch text-primary"></i>
+                        <select class="form-select form-select-sm border-0 fw-bold py-0 ps-1 pe-4" id="posBranchSelect" style="width: auto; box-shadow: none; cursor: pointer;" onchange="document.getElementById('posBranchIdInput').value = this.value;">
+                            <option value="">-- Select Branch --</option>
+                            @foreach ($__posBranches as $__b)
+                                <option value="{{ $__b->id }}" {{ request('branch_id') == $__b->id ? 'selected' : '' }}>
+                                    {{ $__b->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <!-- Warehouse Selector -->
                 <div class="d-flex align-items-center bg-white px-2 py-1 rounded-3 border shadow-sm gap-2" style="font-size: 13px;">
                     <i class="fas fa-warehouse text-primary"></i>
@@ -674,6 +690,7 @@
                     @csrf
                     <!-- Store action mirror -->
                     <input type="hidden" name="action" value="post">
+                    <input type="hidden" name="branch_id" id="posBranchIdInput" value="{{ request('branch_id') }}">
                     
                     <div class="pos-cart-header">
                         <div class="d-flex align-items-center gap-2">

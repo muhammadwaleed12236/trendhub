@@ -122,6 +122,7 @@
 
                 {{-- Action Buttons --}}
                 <div class="d-flex align-items-center ms-auto" style="gap: 10px !important;">
+                    @include('admin_panel.reporting.partials.branch_filter')
                     <button type="button" class="btn btn-primary btn-sm px-3 fw-bold d-inline-flex align-items-center btnFetchTrigger" style="height: 34px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
                         <i class="fas fa-sync-alt me-1"></i> Refresh Data
                     </button>
@@ -137,6 +138,7 @@
     <div class="card border-0 shadow-sm mb-3 no-print d-md-none mt-2" style="border-radius: 12px;">
         <div class="card-body p-3">
             <div class="row g-2">
+                @include('admin_panel.reporting.partials.branch_filter')
                 <div class="col-12 mb-2 d-flex justify-content-between align-items-center">
                     <span class="fw-bold text-dark fs-6">
                         <i class="fa-solid fa-crown text-warning me-2"></i>Executive Report

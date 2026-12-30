@@ -577,7 +577,7 @@
 
                     <div class="users-grid" id="usersGrid">
                         @forelse($users as $user)
-                            <div class="user-card" data-user-id="{{ $user->id }}"
+                            <div class="user-card" data-user-id="{{ $user->id }}" data-branch-id="{{ $user->branch_id }}"
                                 data-name="{{ strtolower($user->name) }}" data-email="{{ strtolower($user->email) }}"
                                 data-roles="{{ json_encode($user->getRoleNames()) }}">
                                 <div class="user-card-header">
@@ -678,6 +678,19 @@
                                             <i class="fa fa-eye"></i>
                                         </button>
                                     </div>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group-modern">
+                                    <label class="form-label">
+                                        <i class="fa fa-code-branch"></i> Assign Branch
+                                    </label>
+                                    <select class="form-control form-control-modern" name="branch_id" id="userBranchId">
+                                        <option value="">-- Select Branch (All / Default) --</option>
+                                        @foreach($branches as $branch)
+                                            <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
                             <div class="col-md-12">
@@ -799,11 +812,13 @@
             $(document).on('click', '.edit-user-btn', function() {
                 var card = $(this).closest('.user-card');
                 var id = card.data('user-id');
+                var branchId = card.data('branch-id');
                 var name = card.find('.user-name').text();
                 var email = card.find('.user-email').text();
                 var roles = card.data('roles') || [];
 
                 $('#userEditId').val(id);
+                $('#userBranchId').val(branchId || '');
                 $('#userName').val(name);
                 $('#userEmail').val(email);
                 $('#userPassword').val('');

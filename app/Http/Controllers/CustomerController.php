@@ -98,7 +98,7 @@ class CustomerController extends Controller
 
     public function create()
     {
-        $latestId = 'CUST-'.str_pad(Customer::max('id') + 1, 4, '0', STR_PAD_LEFT);
+        $latestId = 'CUST-'.str_pad(Customer::withoutGlobalScope('branch')->max('id') + 1, 4, '0', STR_PAD_LEFT);
         $salesOfficers = SalesOfficer::orderBy('name')->get();
         $zones = Zone::orderBy('zone')->get();
 
@@ -130,7 +130,7 @@ class CustomerController extends Controller
         ]);
 
         if (empty($data['customer_id'])) {
-            $data['customer_id'] = 'CUST-'.str_pad(\App\Models\Customer::max('id') + 1, 4, '0', STR_PAD_LEFT);
+            $data['customer_id'] = 'CUST-'.str_pad(\App\Models\Customer::withoutGlobalScope('branch')->max('id') + 1, 4, '0', STR_PAD_LEFT);
         }
 
         // Customer create

@@ -131,6 +131,7 @@
                             <label for="end_date_desk" class="sale-filter-label mb-0 ms-2 me-1">End:</label>
                             <input type="date" name="end_date" id="end_date_desk" class="form-control form-control-sm fw-bold endDateInput" value="{{ date('Y-m-d') }}" style="height: 32px; width: 135px; font-size: .78rem; border-radius: 6px;">
                         </div>
+                        @include('admin_panel.reporting.partials.branch_filter')
                     </div>
 
                     {{-- Last Buttons with X-Axis Gap --}}

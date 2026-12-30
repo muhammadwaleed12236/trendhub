@@ -43,6 +43,9 @@
                         <label class="form-label text-muted fw-semibold">Current Date:</label>
                         <input type="text" id="as_of_date" class="form-control datepicker-custom" value="{{ date('Y-m-d') }}">
                     </div>
+                    <div class="col-auto">
+                        @include('admin_panel.reporting.partials.branch_filter')
+                    </div>
                     <div class="col-md-2">
                         <button class="btn btn-primary w-100 mt-1" id="btnGenerate">Generate</button>
                     </div>

@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseReturn extends Model
 {
+    use BelongsToBranch;
     protected $fillable = [
     'purchase_id',
     'vendor_id',

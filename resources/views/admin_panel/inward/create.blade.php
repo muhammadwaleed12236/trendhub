@@ -282,6 +282,19 @@
                 @csrf
 
                 <div class="row g-3 mb-3 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                    @if(auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('super admin') || auth()->user()->hasRole('super-admin')))
+                        <div class="col-md-3">
+                            <label class="fw-bold text-dark">Branch</label>
+                            <select name="branch_id" class="form-select">
+                                <option value="">-- Select Branch --</option>
+                                @foreach($branches as $b)
+                                    <option value="{{ $b->id }}" {{ old('branch_id') == $b->id ? 'selected' : '' }}>
+                                        {{ $b->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-md-3">
                         <label class="fw-bold text-dark">Vendor <span class="text-danger">*</span></label>
                         <div class="d-flex gap-1">

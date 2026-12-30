@@ -134,6 +134,20 @@
                     </div>
                 </div>
 
+                {{-- Branch Filter (Super Admin) --}}
+                <form method="GET" action="{{ route('reports.onhand') }}" class="d-inline-flex align-items-center onhandBranchForm">
+                    @include('admin_panel.reporting.partials.branch_filter')
+                </form>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        if (window.jQuery) {
+                            $(document).on('change', '.onhandBranchForm select[name="branch_id"]', function () {
+                                $(this).closest('form').submit();
+                            });
+                        }
+                    });
+                </script>
+
                 {{-- Action Buttons with Spacing --}}
                 <div class="d-flex align-items-center ms-auto" style="gap: 10px !important;">
                     <button type="button" class="btn btn-light border btn-sm px-3 fw-bold text-secondary d-inline-flex align-items-center btnResetTrigger" style="height: 34px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">

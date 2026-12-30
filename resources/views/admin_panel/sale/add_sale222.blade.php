@@ -569,10 +569,24 @@
                             </div>
                         </div>
                         <!-- Date -->
-                        <div class="col-sm-2">
+                        <div class="col-md-1" style="min-width: 105px;">
                             <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Date</label>
-                            <input type="text" name="sale_date" class="form-control datepicker-custom text-center fw-bold" id="displayDateInput" value="{{ date('Y-m-d') }}">
+                            <input type="text" name="sale_date" class="form-control datepicker-custom text-center fw-bold px-1" id="displayDateInput" value="{{ date('Y-m-d') }}">
                         </div>
+                        @if(auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('super admin') || auth()->user()->hasRole('super-admin')))
+                            @php
+                                $__saleBranches = \App\Models\Branch::orderBy('name')->get();
+                            @endphp
+                            <div class="col-md-1" style="min-width: 125px;">
+                                <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Branch <span class="text-danger">*</span></label>
+                                <select name="branch_id" class="form-select fw-bold" style="font-size: 0.8rem;" required>
+                                    <option value="">-- Select Branch --</option>
+                                    @foreach($__saleBranches as $__b)
+                                        <option value="{{ $__b->id }}">{{ $__b->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                         <!-- Warehouse -->
                         <div class="col-sm-2">
                             <label class="form-label fw-bold text-secondary mb-1" style="font-size:0.7rem;">Warehouse</label>
@@ -596,11 +610,17 @@
                         </div>
                         <!-- Customer & Walk-in Toggle -->
                         <div class="col-sm-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
                                 <label class="form-label fw-bold text-secondary mb-0" style="font-size:0.7rem;">Customer</label>
-                                <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 rounded-pill fw-bold" data-bs-toggle="modal" data-bs-target="#addCustomerModal" style="font-size: 0.65rem;">
-                                    <i class="fas fa-user-plus me-1"></i>New
-                                </button>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="form-check form-switch mb-0 d-inline-flex align-items-center" style="padding-left: 2.2em;">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="walkinToggle" name="is_walkin" value="1" checked style="cursor: pointer;">
+                                        <label class="form-check-label fw-bold ms-1" for="walkinToggle" style="color: #2563eb; font-size: 0.68rem; cursor: pointer;">Walk-in</label>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 rounded-pill fw-bold" data-bs-toggle="modal" data-bs-target="#addCustomerModal" style="font-size: 0.65rem;">
+                                        <i class="fas fa-user-plus me-1"></i>New
+                                    </button>
+                                </div>
                             </div>
                             <div id="customerInputWrapper">
                                 <input type="text" class="form-control fw-bold" name="walkin_name" id="walkinNameInput" value="Walk-in Customer" placeholder="Enter Walk-in Name...">
@@ -608,16 +628,6 @@
                                     <option value=""></option>
                                 </select>
                             </div>
-                        </div>
-                        <!-- Walkin & Save Button -->
-                        <div class="col-sm-1 d-flex flex-column align-items-end justify-content-end">
-                            <div class="d-flex align-items-center gap-1 mb-1">
-                                <div class="form-check form-switch mb-0 d-flex align-items-center p-0">
-                                    <input class="form-check-input ms-0" type="checkbox" role="switch" id="walkinToggle" name="is_walkin" value="1" checked style="cursor: pointer;">
-                                    <label class="form-check-label fw-bold ms-1" for="walkinToggle" style="color: #2563eb; font-size: 0.72rem; cursor: pointer;">Walk-in</label>
-                                </div>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-success w-100 fw-bold py-1 shadow-sm" id="btnHeaderSaveSale" style="font-size: 0.75rem;"><i class="fas fa-check me-1"></i>Save Sale</button>
                         </div>
                     </div>
                 </div>

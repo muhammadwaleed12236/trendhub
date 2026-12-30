@@ -208,6 +208,10 @@
                             </div>
                         </div>
 
+                        <div class="row px-3 pt-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+
                         <!-- Row 1: Voucher Info -->
                         <div class="rv-section-label">Voucher Details</div>
                         <div class="row g-3 mb-3">
@@ -230,6 +234,10 @@
                                 <label class="rv-label">Remarks <small class="text-muted fw-normal">(Optional)</small></label>
                                 <input type="text" name="remarks" class="rv-input" id="remarks" placeholder="Auto-generated if left blank">
                             </div>
+                        </div>
+
+                        <div class="row px-3 pt-2">
+                            @include('admin_panel.vochers.partials.branch_select')
                         </div>
 
                         <!-- Row 2: Party Selection -->

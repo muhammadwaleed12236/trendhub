@@ -139,6 +139,7 @@
                         
                         <label for="filterToDateDesk" class="sale-filter-label mb-0 ms-3 me-1">To:</label>
                         <input type="date" name="to_date" id="filterToDateDesk" class="form-control form-control-sm fw-bold" value="{{ date('Y-m-d') }}" style="height: 32px; width: 135px; font-size: .78rem; border-radius: 6px;">
+                        @include('admin_panel.reporting.partials.branch_filter')
                     </div>
 
                     {{-- 3. LAST: Action Buttons with X-Axis Gap --}}

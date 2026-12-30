@@ -273,7 +273,7 @@ class VoucherController extends Controller
             $narration = DB::table('narrations')->where('id', $narrId)->value('narration');
             $ref = $references[$index] ?? null;
             $accountHead = DB::table('account_heads')->where('id', $accountHeads[$index] ?? null)->value('name');
-            $account = DB::table('accounts')->where('id', $accounts[$index] ?? null)->first();
+            $account = \App\Models\Account::query()->where('id', $accounts[$index] ?? null)->first();
             $amount = (float) ($amounts[$index] ?? 0);
 
             $rows[] = [
@@ -293,7 +293,7 @@ class VoucherController extends Controller
         // ✅ If type is numeric → means from Account Head
         if (is_numeric($voucher->type)) {
             $accountHead = DB::table('account_heads')->where('id', $voucher->type)->first();
-            $account = DB::table('accounts')->where('id', $voucher->party_id)->first();
+            $account = \App\Models\Account::query()->where('id', $voucher->party_id)->first();
 
             if ($account) {
                 $party = (object) [
@@ -306,7 +306,7 @@ class VoucherController extends Controller
 
             // ✅ If vendor
         } elseif ($voucher->type === 'vendor') {
-            $party = DB::table('vendors')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Vendor::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('vendor_ledgers')
                 ->where('vendor_id', $voucher->party_id)
                 ->orderByDesc('id')
@@ -314,7 +314,7 @@ class VoucherController extends Controller
 
             // ✅ If customer
         } elseif ($voucher->type === 'customer') {
-            $party = DB::table('customers')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Customer::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('customer_ledgers')
                 ->where('customer_id', $voucher->party_id)
                 ->orderByDesc('id')
@@ -322,7 +322,7 @@ class VoucherController extends Controller
 
             // ✅ If walkin
         } elseif ($voucher->type === 'walkin') {
-            $party = DB::table('customers')
+            $party = \App\Models\Customer::query()
                 ->where('id', $voucher->party_id)
                 ->where('customer_type', 'Walking Customer')
                 ->first();
@@ -334,7 +334,7 @@ class VoucherController extends Controller
     public function getAccountsByHead($headId)
     {
         try {
-            $query = DB::table('accounts');
+            $query = \App\Models\Account::query();
 
             if (is_numeric($headId)) {
                 $query->where('head_id', $headId);
@@ -381,7 +381,7 @@ class VoucherController extends Controller
             }
 
             // Account case: check accounts table first, then account_heads fallback
-            $account = DB::table('accounts')->where('id', $id)->first();
+            $account = \App\Models\Account::query()->where('id', $id)->first();
             if (! $account) {
                 $account = DB::table('account_heads')->where('id', $id)->first();
             }
@@ -919,7 +919,7 @@ class VoucherController extends Controller
             $narration = DB::table('narrations')->where('id', $narrId)->value('narration');
             $ref = $references[$index] ?? null;
             $accountHead = DB::table('account_heads')->where('id', $accountHeads[$index] ?? null)->value('name');
-            $account = DB::table('accounts')->where('id', $accounts[$index] ?? null)->first();
+            $account = \App\Models\Account::query()->where('id', $accounts[$index] ?? null)->first();
             $amount = (float) ($amounts[$index] ?? 0);
 
             $rows[] = [
@@ -939,7 +939,7 @@ class VoucherController extends Controller
         // ✅ Account Head type (numeric)
         if (is_numeric($voucher->type)) {
             $accountHead = DB::table('account_heads')->where('id', $voucher->type)->first();
-            $account = DB::table('accounts')->where('id', $voucher->party_id)->first();
+            $account = \App\Models\Account::query()->where('id', $voucher->party_id)->first();
 
             if ($account) {
                 $party = (object) [
@@ -954,7 +954,7 @@ class VoucherController extends Controller
 
             // ✅ Vendor
         } elseif ($voucher->type === 'vendor') {
-            $party = DB::table('vendors')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Vendor::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('vendor_ledgers')
                 ->where('vendor_id', $voucher->party_id)
                 ->orderByDesc('id')
@@ -962,7 +962,7 @@ class VoucherController extends Controller
 
             // ✅ Customer
         } elseif ($voucher->type === 'customer') {
-            $party = DB::table('customers')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Customer::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('customer_ledgers')
                 ->where('customer_id', $voucher->party_id)
                 ->orderByDesc('id')
@@ -970,7 +970,7 @@ class VoucherController extends Controller
 
             // ✅ Walking customer
         } elseif ($voucher->type === 'walkin') {
-            $party = DB::table('customers')
+            $party = \App\Models\Customer::query()
                 ->where('id', $voucher->party_id)
                 ->where('customer_type', 'Walking Customer')
                 ->first();
@@ -988,7 +988,7 @@ class VoucherController extends Controller
             $balanceService = app(\App\Services\BalanceService::class);
 
             if ($type == 'vendor') {
-                $vendors = \Illuminate\Support\Facades\DB::table('vendors')->select('id', 'name as text', 'phone as mobile', 'address', 'opening_balance')->get();
+                $vendors = \App\Models\Vendor::query()->select('id', 'name as text', 'phone as mobile', 'address', 'opening_balance')->get();
                 foreach ($vendors as $vendor) {
                     $vendor->closing_balance = $balanceService->getVendorBalance($vendor->id);
                     $bal = number_format(abs($vendor->closing_balance), 0);
@@ -1232,20 +1232,20 @@ class VoucherController extends Controller
             // 🧩 If type is numeric → Account Head / Account
             if (is_numeric($voucher->type)) {
                 $accountHead = DB::table('account_heads')->where('id', $voucher->type)->first();
-                $account = DB::table('accounts')->where('id', $voucher->party_id)->first();
+                $account = \App\Models\Account::query()->where('id', $voucher->party_id)->first();
 
                 $typeLabel = $accountHead->name ?? 'Account';
                 $partyName = $account->title ?? '-';
             } elseif ($voucher->type === 'vendor') {
-                $vendor = DB::table('vendors')->where('id', $voucher->party_id)->first();
+                $vendor = \App\Models\Vendor::query()->where('id', $voucher->party_id)->first();
                 $typeLabel = 'Vendor';
                 $partyName = $vendor->name ?? '-';
             } elseif ($voucher->type === 'customer') {
-                $customer = DB::table('customers')->where('id', $voucher->party_id)->first();
+                $customer = \App\Models\Customer::query()->where('id', $voucher->party_id)->first();
                 $typeLabel = 'Customer';
                 $partyName = $customer->customer_name ?? '-';
             } elseif ($voucher->type === 'walkin') {
-                $walkin = DB::table('customers')
+                $walkin = \App\Models\Customer::query()
                     ->where('id', $voucher->party_id)
                     ->where('customer_type', 'Walking Customer')
                     ->first();
@@ -1287,7 +1287,7 @@ class VoucherController extends Controller
                 $accountCode = $expenseCategory->code;
             } else {
                 $accountHead = DB::table('account_heads')->where('id', $accountHeads[$index] ?? null)->value('name');
-                $account = DB::table('accounts')->where('id', $accId)->first();
+                $account = \App\Models\Account::query()->where('id', $accId)->first();
                 $accountName = $account->title ?? null;
                 $accountCode = $account->account_code ?? null;
             }
@@ -1311,7 +1311,7 @@ class VoucherController extends Controller
         if (is_numeric($voucher->type)) {
             // ✅ Account Head type (numeric)
             $accountHead = DB::table('account_heads')->where('id', $voucher->type)->first();
-            $account = DB::table('accounts')->where('id', $voucher->party_id)->first();
+            $account = \App\Models\Account::query()->where('id', $voucher->party_id)->first();
 
             if ($account) {
                 $party = (object) [
@@ -1325,21 +1325,21 @@ class VoucherController extends Controller
             $previousBalance = $account->opening_balance ?? 0;
         } elseif ($voucher->type === 'vendor') {
             // ✅ Vendor Type
-            $party = DB::table('vendors')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Vendor::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('vendor_ledgers')
                 ->where('vendor_id', $voucher->party_id)
                 ->orderByDesc('id')
                 ->value('closing_balance') ?? 0;
         } elseif ($voucher->type === 'customer') {
             // ✅ Customer Type
-            $party = DB::table('customers')->where('id', $voucher->party_id)->first();
+            $party = \App\Models\Customer::query()->where('id', $voucher->party_id)->first();
             $previousBalance = DB::table('customer_ledgers')
                 ->where('customer_id', $voucher->party_id)
                 ->orderByDesc('id')
                 ->value('closing_balance') ?? 0;
         } elseif ($voucher->type === 'walkin') {
             // ✅ Walking Customer
-            $party = DB::table('customers')
+            $party = \App\Models\Customer::query()
                 ->where('id', $voucher->party_id)
                 ->where('customer_type', 'Walking Customer')
                 ->first();
@@ -1352,7 +1352,7 @@ class VoucherController extends Controller
     {
 
         // Fetch all accounts for the dropdown
-        $accounts = \Illuminate\Support\Facades\DB::table('accounts')
+        $accounts = \Illuminate\Support\Facades\App\Models\Account::query()
             ->select('id', 'title', 'head_id')
             ->orderBy('title')
             ->get()

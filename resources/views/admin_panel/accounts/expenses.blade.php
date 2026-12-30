@@ -11,11 +11,25 @@
                         <h4 class="fw-bold mb-0 text-dark">{{ ucwords($type ?? 'Voucher') }}</h4>
                         <p class="text-muted mb-0 small">Manage and view all {{ strtolower($type ?? 'voucher') }} entries</p>
                     </div>
-                    @can('expense.voucher.create')
-                        <button class="btn btn-primary shadow-sm fw-bold d-inline-flex align-items-center" data-toggle="modal" data-target="#voucherModal" data-bs-toggle="modal" data-bs-target="#voucherModal" style="height: 38px; border-radius: 6px;">
-                            <i class="fas fa-plus mr-1" style="margin-right: 5px;"></i> Add {{ ucwords($type ?? 'Voucher') }}
-                        </button>
-                    @endcan
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <form method="GET" action="{{ url()->current() }}" class="d-inline-flex align-items-center voucherBranchForm">
+                            @include('admin_panel.reporting.partials.branch_filter')
+                        </form>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                if (window.jQuery) {
+                                    $(document).on('change', '.voucherBranchForm select[name="branch_id"]', function () {
+                                        $(this).closest('form').submit();
+                                    });
+                                }
+                            });
+                        </script>
+                        @can('expense.voucher.create')
+                            <button class="btn btn-primary shadow-sm fw-bold d-inline-flex align-items-center" data-toggle="modal" data-target="#voucherModal" data-bs-toggle="modal" data-bs-target="#voucherModal" style="height: 38px; border-radius: 6px;">
+                                <i class="fas fa-plus mr-1" style="margin-right: 5px;"></i> Add {{ ucwords($type ?? 'Voucher') }}
+                            </button>
+                        @endcan
+                    </div>
                 </div>
 
                 {{-- Voucher Table --}}
@@ -84,6 +98,9 @@
                     </div>
 
                     <div class="modal-body p-4">
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
                         <div style="overflow-x: auto; white-space: nowrap;">
                             <table class="table table-bordered align-middle" id="voucherItemsTable">
                                 <thead class="bg-light">

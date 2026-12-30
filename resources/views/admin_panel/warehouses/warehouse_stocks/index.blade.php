@@ -52,15 +52,15 @@
             <div class="card shadow-sm border-0 mb-3">
                 <div class="card-body py-2">
                     <form method="GET" action="{{ route('warehouse_stocks.index') }}" class="row align-items-center g-2">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <h5 class="mb-0 fw-bold text-dark">
                                 <i class="fas fa-boxes text-primary me-2"></i> Warehouse Stock
                             </h5>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <input type="text" name="search" class="form-control form-control-sm" placeholder="Search product, code or warehouse..." value="{{ $search }}">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <select name="warehouse_id" class="form-control form-control-sm">
                                 <option value="all">All Warehouses</option>
                                 @foreach($allWarehouses as $wh)
@@ -69,6 +69,9 @@
                                     </option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-center">
+                            @include('admin_panel.reporting.partials.branch_filter')
                         </div>
                         <div class="col-md-2 d-flex justify-content-end gap-1">
                             <button type="submit" class="btn btn-primary btn-sm">

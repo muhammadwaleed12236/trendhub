@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class SaleReturn extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToBranch;
 
     protected $table = 'sale_returns';
 

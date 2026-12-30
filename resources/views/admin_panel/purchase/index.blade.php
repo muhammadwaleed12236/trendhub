@@ -386,6 +386,9 @@
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">M.Bill</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Status</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Vendor</th>
+                                        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                            <th class="py-3 text-secondary fw-semibold text-uppercase small">Branch</th>
+                                        @endif
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Location</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small text-end">Inline Disc</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small text-end">Add. Disc</th>

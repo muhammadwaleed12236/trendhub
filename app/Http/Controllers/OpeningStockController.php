@@ -27,7 +27,7 @@ class OpeningStockController extends Controller
         $warehouses = Warehouse::orderBy('warehouse_name')->get();
         $warehouseMap = $warehouses->pluck('warehouse_name', 'id');
 
-        $openingEntries = StockMovement::with('product')
+        $openingEntries = StockMovement::with(['product', 'branch'])
             ->where('ref_type', 'OPENING_STOCK')
             ->latest()
             ->paginate(15);

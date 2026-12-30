@@ -159,7 +159,7 @@ class VoucherService
         $year = date('Y');
         
         // Find last voucher of this type in this year
-        $lastVoucher = VoucherMaster::where('voucher_type', $type)
+        $lastVoucher = VoucherMaster::withoutGlobalScope('branch')->where('voucher_type', $type)
             ->where('voucher_no', 'like', "{$prefix}-{$year}-%")
             ->orderBy('id', 'desc')
             ->first();

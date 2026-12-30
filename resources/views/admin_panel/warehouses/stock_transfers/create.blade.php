@@ -7,6 +7,9 @@
         <div class="card-body">
             <form action="{{ route('stock_transfers.store') }}" method="POST">
                 @csrf
+                <div class="row mb-2">
+                    @include('admin_panel.vochers.partials.branch_select')
+                </div>
                 @if (session('success'))
                     <div class="alert alert-success alert-dismissible fade show" role="alert">
                         {{ session('success') }}

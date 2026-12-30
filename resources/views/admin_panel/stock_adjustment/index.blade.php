@@ -233,6 +233,7 @@
             <div class="filter-heading"><i class="fas fa-filter"></i> Filters &amp; Search</div>
             <form method="GET" action="{{ route('stock_adjustments.index') }}" id="filterForm">
                 <div class="erp-filter-row">
+                    @include('admin_panel.reporting.partials.branch_filter')
 
                     {{-- Search --}}
                     <div class="erp-filter-field erp-filter-search">

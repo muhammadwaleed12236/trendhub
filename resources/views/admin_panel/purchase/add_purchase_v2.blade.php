@@ -394,6 +394,9 @@
                             </span>
                         </div>
                     </div>
+                    <div class="row mb-2">
+                        @include('admin_panel.vochers.partials.branch_select')
+                    </div>
 
                     <div class="row g-2 align-items-end">
                         <div class="col-md-2">

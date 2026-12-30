@@ -148,6 +148,7 @@
                             <input class="form-check-input showZeroInput" type="checkbox" id="show_zero_desk">
                             <label class="form-check-label fw-bold text-secondary" for="show_zero_desk" style="font-size: .75rem;">Show Zero</label>
                         </div>
+                        @include('admin_panel.reporting.partials.branch_filter')
                     </div>
 
                     {{-- Right Buttons --}}

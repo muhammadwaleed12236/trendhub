@@ -105,26 +105,32 @@ class BalanceService
      */
     public function getVendorBalance(int $vendorId): float
     {
-        $apId = $this->getAccountsPayableId();
+        $apIds = Account::where('title', 'like', '%Payable%')
+            ->orWhere('account_code', 'AP')
+            ->pluck('id')
+            ->toArray();
+        if (empty($apIds)) {
+            $apIds = [$this->getAccountsPayableId()];
+        }
         
         $balance = JournalEntry::where('party_type', \App\Models\Vendor::class)
             ->where('party_id', $vendorId)
-            ->where('account_id', $apId)
+            ->whereIn('account_id', $apIds)
             ->selectRaw('COALESCE(SUM(credit) - SUM(debit), 0) as balance')
             ->value('balance') ?? 0;
 
         $unpostedPurchases = \App\Models\Purchase::where('vendor_id', $vendorId)
-            ->whereNotExists(function ($q) use ($vendorId, $apId) {
+            ->whereNotExists(function ($q) use ($vendorId, $apIds) {
                 $q->select(\Illuminate\Support\Facades\DB::raw(1))
                     ->from('journal_entries as je')
                     ->whereColumn('je.source_id', 'purchases.id')
                     ->where('je.source_type', \App\Models\Purchase::class)
                     ->where('je.party_type', \App\Models\Vendor::class)
                     ->where('je.party_id', $vendorId)
-                    ->where('je.account_id', $apId)
+                    ->whereIn('je.account_id', $apIds)
                     ->where('je.credit', '>', 0);
             })
-            ->whereNotExists(function ($q) use ($vendorId, $apId) {
+            ->whereNotExists(function ($q) use ($vendorId, $apIds) {
                 $q->select(\Illuminate\Support\Facades\DB::raw(1))
                     ->from('voucher_masters as vm')
                     ->join('journal_entries as je', function ($j) {
@@ -134,7 +140,7 @@ class BalanceService
                     ->whereRaw("vm.remarks = CONCAT('Purchase Voucher #', purchases.invoice_no)")
                     ->where('je.party_type', \App\Models\Vendor::class)
                     ->where('je.party_id', $vendorId)
-                    ->where('je.account_id', $apId)
+                    ->whereIn('je.account_id', $apIds)
                     ->where('je.credit', '>', 0);
             })
             ->sum('net_amount');
@@ -457,7 +463,7 @@ class BalanceService
         };
 
         $year = date('Y');
-        $lastVoucher = VoucherMaster::where('voucher_type', $type)
+        $lastVoucher = VoucherMaster::withoutGlobalScope('branch')->where('voucher_type', $type)
             ->where('voucher_no', 'like', "{$prefix}-{$year}-%")
             ->orderBy('id', 'desc')
             ->first();

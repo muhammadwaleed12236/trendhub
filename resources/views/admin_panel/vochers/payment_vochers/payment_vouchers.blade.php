@@ -207,6 +207,10 @@
                             </div>
                         </div>
 
+                        <div class="row px-3 pt-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+
                         <!-- Row 1: Voucher Info -->
                         <div class="pv-section-label">Voucher Details</div>
                         <div class="row g-3 mb-3">
@@ -229,6 +233,10 @@
                                 <label class="pv-label">Remarks <small class="text-muted fw-normal">(Optional)</small></label>
                                 <input type="text" name="remarks" class="pv-input" id="remarks" placeholder="Auto-generated if left blank">
                             </div>
+                        </div>
+
+                        <div class="row px-3 pt-2">
+                            @include('admin_panel.vochers.partials.branch_select')
                         </div>
 
                         <!-- Row 2: Pay From (Source Account) -->
@@ -257,6 +265,10 @@
                                 <label class="pv-label">Account Balance</label>
                                 <div id="sourceBalanceDisplay" class="balance-badge balance-cr p-2 text-center" style="width:100%;">0.00 <small>Cr</small></div>
                             </div>
+                        </div>
+
+                        <div class="row px-3 pt-2">
+                            @include('admin_panel.vochers.partials.branch_select')
                         </div>
 
                         <!-- Payment Destination Rows -->

@@ -129,6 +129,10 @@
         <form id="stockFilterForm" class="row g-2 align-items-end">
             <input type="hidden" name="report_mode" id="report_mode" value="summary">
 
+            <div class="col-auto">
+                @include('admin_panel.reporting.partials.branch_filter')
+            </div>
+
             {{-- Category --}}
             <div class="col-md-2">
                 <label class="rpt-flabel">Category</label>

@@ -137,6 +137,8 @@
                             <input type="date" id="end_date_desk" class="form-control form-control-sm fw-bold endDateInput" value="{{ date('Y-m-d') }}" style="height: 32px; width: 130px; font-size: .78rem; border-radius: 6px;">
                         </div>
 
+                        @include('admin_panel.reporting.partials.branch_filter')
+
                         <div class="d-flex align-items-center gap-1">
                             <label class="sale-filter-label mb-0 ms-1 me-1">Vendor:</label>
                             <select id="vendor_id_desk" class="form-select form-select-sm fw-bold vendorInput" style="height: 32px; width: 135px; font-size: .78rem; border-radius: 6px;">
@@ -184,6 +186,7 @@
         <div class="card-body p-3">
             <form id="purchaseFormMob">
                 <div class="row g-2">
+                    @include('admin_panel.reporting.partials.branch_filter')
                     <div class="col-12 mb-1">
                         <span class="fw-bold text-dark fs-6">
                             <i class="fa-solid fa-cart-shopping text-primary me-2"></i>Purchase Report

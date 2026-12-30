@@ -202,6 +202,7 @@
                             <label for="bs_date_desk" class="sale-filter-label mb-0 ms-1 me-1">As-of Date:</label>
                             <input type="date" id="bs_date_desk" class="form-control form-control-sm fw-bold bsDateInput" value="{{ date('Y-m-d') }}" style="height: 32px; width: 145px; font-size: .78rem; border-radius: 6px;">
                         </div>
+                        @include('admin_panel.reporting.partials.branch_filter')
                     </div>
 
                     {{-- Right Action Buttons --}}

@@ -250,6 +250,7 @@
         </div>
 
         <div class="d-flex align-items-center gap-3">
+            @include('admin_panel.vochers.partials.branch_select')
             {{-- Target Warehouse Selector --}}
             <div class="d-flex align-items-center gap-2">
                 <label class="fw-bold text-secondary small text-uppercase mb-0"><i class="fas fa-warehouse text-primary"></i> Warehouse:</label>
@@ -847,6 +848,7 @@ $(document).ready(function () {
             type: "POST",
             data: {
                 _token: "{{ csrf_token() }}",
+                branch_id: $('select[name="branch_id"]').val(),
                 warehouse_id: warehouseId,
                 global_reason: globalReason,
                 items: cart

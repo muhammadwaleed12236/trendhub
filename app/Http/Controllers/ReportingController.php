@@ -11,9 +11,20 @@ use Illuminate\Support\Facades\DB;
 
 class ReportingController extends Controller
 {
+    private function branchId(): ?int
+    {
+        return \App\Traits\BelongsToBranch::resolveActiveBranchId();
+    }
+
     public function onhand()
     {
-        $rows = Product::leftJoin('v_stock_onhand as soh', 'soh.product_id', '=', 'products.id')
+        $branchId = $this->branchId();
+        $rows = Product::leftJoin('warehouse_stocks as ws', function ($join) use ($branchId) {
+                $join->on('ws.product_id', '=', 'products.id');
+                if ($branchId !== null) {
+                    $join->where('ws.branch_id', '=', $branchId);
+                }
+            })
             ->leftJoin('brands', 'brands.id', '=', 'products.brand_id')
             ->leftJoin('units', 'units.id', '=', 'products.unit_id')
             ->selectRaw('
@@ -22,8 +33,9 @@ class ReportingController extends Controller
                 products.item_name,
                 COALESCE(brands.name, "") as brand_name,
                 COALESCE(units.name, "") as unit_name,
-                COALESCE(soh.onhand_qty, 0) as onhand_qty
+                COALESCE(SUM(ws.total_pieces), 0) as onhand_qty
             ')
+            ->groupBy('products.id', 'products.item_code', 'products.item_name', 'brands.name', 'units.name')
             ->orderBy('products.item_name')
             ->get();
 
@@ -113,13 +125,16 @@ class ReportingController extends Controller
 
             if (count($parsedVariants) > 0) {
                 // Fetch all sales and returns for this product to distribute
-                $salesQuery = DB::table('sale_items')->where('product_id', $product->id);
+                $salesQuery = DB::table('sale_items')
+                    ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                    ->where('sale_items.product_id', $product->id)
+                    ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b));
                 if ($warehouseId && $warehouseId !== 'all') {
-                    $salesQuery->where('warehouse_id', $warehouseId);
+                    $salesQuery->where('sale_items.warehouse_id', $warehouseId);
                 }
-                if ($dateFrom) $salesQuery->whereDate('created_at', '>=', $dateFrom);
-                if ($dateTo)   $salesQuery->whereDate('created_at', '<=', $dateTo);
-                $salesList = $salesQuery->select('total_pieces', 'total', 'color')->get();
+                if ($dateFrom) $salesQuery->whereDate('sale_items.created_at', '>=', $dateFrom);
+                if ($dateTo)   $salesQuery->whereDate('sale_items.created_at', '<=', $dateTo);
+                $salesList = $salesQuery->select('sale_items.total_pieces', 'sale_items.total', 'sale_items.color')->get();
 
                 // Fetch confirmed web sales
                 $webSalesQuery = DB::table('ecommerce_order_items as eoi')
@@ -151,6 +166,7 @@ class ReportingController extends Controller
                 $returnsQuery = DB::table('sale_return_items as sri')
                     ->join('sale_returns as sr', 'sr.id', '=', 'sri.sale_return_id')
                     ->where('sri.product_id', $product->id)
+                    ->when($this->branchId(), fn($q, $b) => $q->where('sr.branch_id', $b))
                     ->where(function ($q) {
                         $q->where('sri.stock_condition', 'good')
                           ->orWhereNull('sri.stock_condition');
@@ -166,7 +182,8 @@ class ReportingController extends Controller
                 $purchasesQuery = DB::table('purchase_items as pi')
                     ->join('purchases as pur', 'pur.id', '=', 'pi.purchase_id')
                     ->where('pi.product_id', $product->id)
-                    ->whereIn('pur.status_purchase', ['approved', 'Returned', 'Partial']);
+                    ->whereIn('pur.status_purchase', ['approved', 'Returned', 'Partial'])
+                    ->when($this->branchId(), fn($q, $b) => $q->where('pur.branch_id', $b));
                 if ($warehouseId && $warehouseId !== 'all') {
                     $purchasesQuery->where('pur.warehouse_id', $warehouseId);
                 }
@@ -175,7 +192,10 @@ class ReportingController extends Controller
                 $purchasesList = $purchasesQuery->select('pi.qty as total_pieces', 'pi.line_total', 'pi.color')->get();
 
                 // Fetch all purchase returns
-                $pReturnsQuery = DB::table('purchase_return_items as pri')->where('pri.product_id', $product->id);
+                $pReturnsQuery = DB::table('purchase_return_items as pri')
+                    ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
+                    ->where('pri.product_id', $product->id)
+                    ->when($this->branchId(), fn($q, $b) => $q->where('pr.branch_id', $b));
                 if ($dateFrom) $pReturnsQuery->whereDate('pri.created_at', '>=', $dateFrom);
                 if ($dateTo)   $pReturnsQuery->whereDate('pri.created_at', '<=', $dateTo);
                 $purchaseReturnsList = $pReturnsQuery->select('pri.qty', 'pri.line_total', 'pri.color')->get();
@@ -184,7 +204,8 @@ class ReportingController extends Controller
                 $adjQuery = DB::table('stock_movements')
                     ->where('product_id', $product->id)
                     ->where('type', 'adjustment')
-                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK']);
+                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK'])
+                    ->when($this->branchId(), fn($q, $b) => $q->where('branch_id', $b));
                 if ($warehouseId && $warehouseId !== 'all') {
                     $adjQuery->where('note', 'like', "%Warehouse #{$warehouseId}%");
                 }
@@ -281,6 +302,14 @@ class ReportingController extends Controller
                         }
                     } else {
                         $initial = (float) $vRawStock;
+                    }
+
+                    // If scoped to a specific branch with no warehouse stock and no branch transactions, initial stock is 0
+                    if (\App\Traits\BelongsToBranch::resolveActiveBranchId() !== null
+                        && (float) $product->warehouseStocks->sum('total_pieces') == 0
+                        && count($purchasesList) === 0 && count($salesList) === 0
+                        && count($returnsList) === 0 && count($purchaseReturnsList) === 0 && count($adjList) === 0) {
+                        $initial = 0;
                     }
 
                     // If filtering by a specific warehouse, always use warehouse-specific OPENING_STOCK (0 if none)
@@ -497,7 +526,8 @@ class ReportingController extends Controller
                 $adjQuery = DB::table('stock_movements')
                     ->where('product_id', $product->id)
                     ->where('type', 'adjustment')
-                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK']);
+                    ->whereNotIn('ref_type', ['INIT', 'OPENING_STOCK'])
+                    ->when($this->branchId(), fn($q, $b) => $q->where('branch_id', $b));
                 if ($warehouseId && $warehouseId !== 'all') {
                     $adjQuery->where('note', 'like', "%Warehouse #{$warehouseId}%");
                 }
@@ -686,7 +716,7 @@ class ReportingController extends Controller
     {
         $products = Product::orderBy('item_name')->get();
         $categories = Category::orderBy('name')->get();
-        $customers = DB::table('customers')->orderBy('customer_name')->get();
+        $customers = \App\Models\Customer::orderBy('customer_name')->get();
 
         return view('admin_panel.reporting.profit_loss_report', compact('products', 'categories', 'customers'));
     }
@@ -765,6 +795,7 @@ class ReportingController extends Controller
                 // Fetch all sales and returns for this product to distribute
                 $saleQuery = DB::table('sale_items')
                     ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                    ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b))
                     ->where('sale_items.product_id', $product->id);
                 
                 if ($start && $end) {
@@ -910,6 +941,7 @@ class ReportingController extends Controller
                 // Product has no variants: original logic
                 $saleQuery = DB::table('sale_items')
                     ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                    ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b))
                     ->where('sale_items.product_id', $product->id);
                 
                 if ($start && $end) {
@@ -1080,7 +1112,7 @@ class ReportingController extends Controller
         $totalExpenses = $expenseQueryV1->sum('total_amount') + $expenseQueryV2->sum('total_amount');
 
         // 4. Top 10 Customers by Profit
-        $allCustomers = DB::table('customers')->get();
+        $allCustomers = \App\Models\Customer::get();
         $customerProfits = [];
 
         $balanceService = app(\App\Services\BalanceService::class);
@@ -1225,7 +1257,7 @@ class ReportingController extends Controller
         $productId = $request->product_id;
         $vendorId = $request->vendor_id;
 
-        $query = DB::table('purchases')
+        $query = \App\Models\Purchase::query()
             ->join('purchase_items', 'purchases.id', '=', 'purchase_items.purchase_id')
             ->join('products', 'purchase_items.product_id', '=', 'products.id')
             ->join('vendors', 'purchases.vendor_id', '=', 'vendors.id') // join vendor table
@@ -1655,7 +1687,7 @@ class ReportingController extends Controller
 
     public function customer_ledger_report()
     {
-        $customers = DB::table('customers')->select('id', 'customer_name', 'zone')->get();
+        $customers = \App\Models\Customer::select('id', 'customer_name', 'zone')->get();
         $zones = \App\Models\Zone::orderBy('zone')->get();
 
         return view('admin_panel.reporting.customer_ledger_report', compact('customers', 'zones'));
@@ -1766,7 +1798,7 @@ class ReportingController extends Controller
         }
 
         // Single customer
-        $customer = DB::table('customers')->where('id', $customerId)->first();
+        $customer = \App\Models\Customer::where('id', $customerId)->first();
         if (!$customer) {
             return response()->json(['error' => 'Customer not found'], 400);
         }
@@ -1848,7 +1880,7 @@ class ReportingController extends Controller
 
     public function vendor_ledger_report()
     {
-        $vendors = DB::table('vendors')->select('id', 'name')->orderBy('name')->get();
+        $vendors = \App\Models\Vendor::select('id', 'name')->orderBy('name')->get();
 
         return view('admin_panel.reporting.vendor_ledger_report', compact('vendors'));
     }
@@ -1950,7 +1982,7 @@ class ReportingController extends Controller
         }
 
         // Single vendor
-        $vendor = DB::table('vendors')->where('id', $vendorId)->first();
+        $vendor = \App\Models\Vendor::where('id', $vendorId)->first();
         if (!$vendor) {
             return response()->json(['error' => 'Vendor not found'], 400);
         }
@@ -2020,13 +2052,13 @@ class ReportingController extends Controller
         // 1. Current Assets
         // Cash in Hand (head_id = 1)
         // Cash at Bank (Usually head_id = 1, we can split them if we can identify them, but we'll show all assets)
-        $assetAccounts = DB::table('accounts')->whereIn('head_id', [1, 2])->get();
+        $assetAccounts = \App\Models\Account::whereIn('head_id', [1, 2])->get();
         $cashAccounts = [];
         $totalCashBank = 0;
 
         foreach ($assetAccounts as $acc) {
             // Need balance up to Date from Journal Entries
-            $balance = DB::table('journal_entries')
+            $balance = \App\Models\JournalEntry::query()
                 ->where('account_id', $acc->id)
                 ->where('entry_date', '<=', $dateEnd)
                 ->selectRaw('COALESCE(SUM(debit) - SUM(credit), 0) as total')
@@ -2043,7 +2075,7 @@ class ReportingController extends Controller
         }
 
         // Account Receivables
-        $customers = DB::table('customers')->get();
+        $customers = \App\Models\Customer::get();
         $totalReceivables = 0;
         foreach ($customers as $c) {
             $bal = $balanceService->getCustomerBalanceBeforeDate($c->id, $dateEnd);
@@ -2060,6 +2092,7 @@ class ReportingController extends Controller
                 ->where('product_id', $p->id)
                 ->where('ref_type', 'INIT')
                 ->where('created_at', '<=', $dateEnd)
+                ->when($this->branchId(), fn($q, $b) => $q->where('branch_id', $b))
                 ->sum('qty');
 
             // Purchased
@@ -2068,6 +2101,7 @@ class ReportingController extends Controller
             // Sold
             $saleStats = DB::table('sale_items')
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b))
                 ->where('sale_items.product_id', $p->id)
                 ->where('sales.created_at', '<=', $dateEnd)
                 ->selectRaw('COALESCE(SUM(sale_items.qty),0) as total_qty')
@@ -2101,7 +2135,7 @@ class ReportingController extends Controller
         $totalAssets = $currentAssetsTotal + $fixedAssetsTotal;
 
         // 2. Liabilities
-        $vendors = DB::table('vendors')->get();
+        $vendors = \App\Models\Vendor::get();
         $totalPayables = 0;
         foreach ($vendors as $v) {
             $bal = $balanceService->getVendorBalanceBeforeDate($v->id, $dateEnd);
@@ -2145,7 +2179,7 @@ class ReportingController extends Controller
         $dateEndParams = $endDate . ' 23:59:59';
         
         $balanceService = app(\App\Services\BalanceService::class);
-        $customers = DB::table('customers')->orderBy('customer_name')->get();
+        $customers = \App\Models\Customer::orderBy('customer_name')->get();
         
         $rows = [];
         $totalOpening = 0;
@@ -2156,7 +2190,7 @@ class ReportingController extends Controller
         foreach ($customers as $index => $c) {
             $initialOpening = (float) ($c->opening_balance ?? 0);
 
-            $priorStats = DB::table('journal_entries')
+            $priorStats = \App\Models\JournalEntry::query()
                 ->where('party_type', \App\Models\Customer::class)
                 ->where('party_id', $c->id)
                 ->where('entry_date', '<', $startDate)
@@ -2169,7 +2203,7 @@ class ReportingController extends Controller
 
             $opening = $initialOpening + $priorDebits - $priorCredits;
 
-            $periodStats = DB::table('journal_entries')
+            $periodStats = \App\Models\JournalEntry::query()
                 ->where('party_type', \App\Models\Customer::class)
                 ->where('party_id', $c->id)
                 ->whereBetween('entry_date', [$startDate, $dateEndParams])
@@ -2223,8 +2257,14 @@ class ReportingController extends Controller
         $dateEndParams = $endDate . ' 23:59:59';
         
         $balanceService = app(\App\Services\BalanceService::class);
-        $vendors = DB::table('vendors')->orderBy('name')->get();
-        $apId = $balanceService->getAccountsPayableId();
+        $vendors = \App\Models\Vendor::orderBy('name')->get();
+        $apIds = \App\Models\Account::where('title', 'like', '%Payable%')
+            ->orWhere('account_code', 'AP')
+            ->pluck('id')
+            ->toArray();
+        if (empty($apIds)) {
+            $apIds = [$balanceService->getAccountsPayableId()];
+        }
         
         $rows = [];
         $totalOpening = 0;
@@ -2235,7 +2275,7 @@ class ReportingController extends Controller
         foreach ($vendors as $v) {
             $initialOpening = (float) ($v->opening_balance ?? 0);
 
-            $priorStats = DB::table('journal_entries')
+            $priorStats = \App\Models\JournalEntry::query()
                 ->where('party_type', \App\Models\Vendor::class)
                 ->where('party_id', $v->id)
                 ->where('entry_date', '<', $startDate)
@@ -2248,7 +2288,7 @@ class ReportingController extends Controller
 
             $opening = $initialOpening + $priorCredits - $priorDebits;
             
-            $purchasesRaw = DB::table('purchases')
+            $purchasesRaw = \App\Models\Purchase::query()
                 ->where('vendor_id', $v->id)
                 ->where('status_purchase', 'approved')
                 ->whereBetween('purchase_date', [$startDate, $endDate])
@@ -2263,7 +2303,7 @@ class ReportingController extends Controller
 
             $paid = (float) \App\Models\JournalEntry::where('party_type', \App\Models\Vendor::class)
                 ->where('party_id', $v->id)
-                ->where('account_id', $apId)
+                ->whereIn('account_id', $apIds)
                 ->whereBetween('entry_date', [$startDate, $dateEndParams])
                 ->where('description', 'NOT LIKE', 'Opening Balance%')
                 ->sum('debit');
@@ -2318,13 +2358,13 @@ class ReportingController extends Controller
         
         // Fetch Customers in 1 Batch Query
         if ($reportType == 'BOTH' || $reportType == 'RECEIVABLE') {
-            $custBalances = DB::table('journal_entries')
+            $custBalances = \App\Models\JournalEntry::query()
                 ->where('party_type', \App\Models\Customer::class)
                 ->selectRaw('party_id, COALESCE(SUM(debit) - SUM(credit), 0) as balance')
                 ->groupBy('party_id')
                 ->pluck('balance', 'party_id');
 
-            $customers = DB::table('customers')->get();
+            $customers = \App\Models\Customer::get();
             foreach ($customers as $c) {
                 if ($searchParty && stripos($c->customer_name, $searchParty) === false) continue;
                 if ($searchMobile && stripos($c->mobile, $searchMobile) === false) continue;
@@ -2342,14 +2382,14 @@ class ReportingController extends Controller
 
         // Fetch Vendors in 1 Batch Query
         if ($reportType == 'BOTH' || $reportType == 'PAYABLE') {
-            $vendorBalances = DB::table('journal_entries')
+            $vendorBalances = \App\Models\JournalEntry::query()
                 ->where('party_type', \App\Models\Vendor::class)
                 ->where('account_id', $apId)
                 ->selectRaw('party_id, COALESCE(SUM(credit) - SUM(debit), 0) as balance')
                 ->groupBy('party_id')
                 ->pluck('balance', 'party_id');
 
-            $vendors = DB::table('vendors')->get();
+            $vendors = \App\Models\Vendor::get();
             foreach ($vendors as $v) {
                 if ($searchParty && stripos($v->name, $searchParty) === false) continue;
                 if ($searchMobile && stripos($v->phone, $searchMobile) === false) continue;
@@ -2435,14 +2475,14 @@ class ReportingController extends Controller
 
         if ($type === 'receivable') {
             // Customer Aging: Each Sale invoice outstanding
-            $customers = DB::table('customers')->get();
+            $customers = \App\Models\Customer::get();
 
             foreach ($customers as $c) {
                 $totalBalance = $balanceService->getCustomerBalance($c->id);
                 if ($totalBalance <= 0) continue; // skip if no balance
 
                 // Get all sale invoices for this customer
-                $invoices = DB::table('sales')
+                $invoices = \App\Models\Sale::query()
                     ->where('customer_id', $c->id)
                     ->where('created_at', '<=', $asOfDate . ' 23:59:59')
                     ->select('id', 'invoice_no', 'total_net', 'created_at')
@@ -2502,13 +2542,13 @@ class ReportingController extends Controller
             }
         } else {
             // Vendor Aging (Payable)
-            $vendors = DB::table('vendors')->get();
+            $vendors = \App\Models\Vendor::get();
 
             foreach ($vendors as $v) {
                 $totalBalance = $balanceService->getVendorBalance($v->id);
                 if ($totalBalance <= 0) continue; // we owe them
 
-                $invoices = DB::table('purchases')
+                $invoices = \App\Models\Purchase::query()
                     ->where('vendor_id', $v->id)
                     ->where('purchase_date', '<=', $asOfDate)
                     ->where('status_purchase', 'approved')
@@ -2594,17 +2634,17 @@ class ReportingController extends Controller
         $endOfMonth = date('Y-m-t');
 
         // Sales (Net of Direct Returns, Invoice Returns & Exchanges)
-        $grossSalesToday = (float) DB::table('sales')->whereDate('created_at', $today)->sum('total_net');
+        $grossSalesToday = (float) \App\Models\Sale::whereDate('created_at', $today)->sum('total_net');
         $returnsToday = (float) DB::table('sale_returns')->whereDate('created_at', $today)->sum('net_amount');
         $salesToday = $grossSalesToday - $returnsToday;
 
-        $grossSalesMonth = (float) DB::table('sales')->whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('total_net');
+        $grossSalesMonth = (float) \App\Models\Sale::whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('total_net');
         $returnsMonth = (float) DB::table('sale_returns')->whereBetween('created_at', [$startOfMonth . ' 00:00:00', $endOfMonth . ' 23:59:59'])->sum('net_amount');
         $salesMonth = $grossSalesMonth - $returnsMonth;
 
         // Purchases
-        $purchasesToday = DB::table('purchases')->whereDate('purchase_date', $today)->sum('net_amount');
-        $purchasesMonth = DB::table('purchases')->whereBetween('purchase_date', [$startOfMonth, $endOfMonth])->sum('net_amount');
+        $purchasesToday = \App\Models\Purchase::whereDate('purchase_date', $today)->sum('net_amount');
+        $purchasesMonth = \App\Models\Purchase::whereBetween('purchase_date', [$startOfMonth, $endOfMonth])->sum('net_amount');
 
         // Expenses
         $expensesTodayV1 = DB::table('expense_vouchers')->where('entry_date', $today)->sum('total_amount');
@@ -2631,7 +2671,7 @@ class ReportingController extends Controller
         $balanceService = app(\App\Services\BalanceService::class);
         
         // Receivables (Customers) in Single Query
-        $totalReceivables = DB::table('journal_entries')
+        $totalReceivables = \App\Models\JournalEntry::query()
             ->where('party_type', \App\Models\Customer::class)
             ->selectRaw('COALESCE(SUM(debit) - SUM(credit), 0) as total')
             ->value('total') ?? 0;
@@ -2645,11 +2685,12 @@ class ReportingController extends Controller
             ->value('total') ?? 0;
 
         // Top 10 Customers by Profit
-        $customers = DB::table('customers')->get();
+        $customers = \App\Models\Customer::get();
         $customerProfits = [];
         foreach ($customers as $c) {
             $saleStats = DB::table('sale_items')
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b))
                 ->join('products', 'products.id', '=', 'sale_items.product_id')
                 ->where('sales.customer_id', $c->id)
                 ->selectRaw('
@@ -2715,7 +2756,8 @@ class ReportingController extends Controller
         $query = DB::table('purchase_items')
             ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
             ->where('purchase_items.product_id', $productId)
-            ->whereIn('purchases.status_purchase', ['approved', 'posted', 'Returned', 'Partial']);
+            ->whereIn('purchases.status_purchase', ['approved', 'posted', 'Returned', 'Partial'])
+            ->when($this->branchId(), fn($q, $b) => $q->where('purchases.branch_id', $b));
 
         if ($warehouseId && $warehouseId !== 'all') {
             $query->where('purchases.warehouse_id', $warehouseId);
@@ -2937,7 +2979,8 @@ class ReportingController extends Controller
                 DB::raw("SUM(sale_items.total) as gross_amount"),
                 DB::raw("COUNT(DISTINCT sales.id) as invoice_count")
             )
-            ->whereIn('sales.sale_status', ['posted', 'completed', 'booked', 'draft']);
+            ->whereIn('sales.sale_status', ['posted', 'completed', 'booked', 'draft'])
+            ->when($this->branchId(), fn($q, $b) => $q->where('sales.branch_id', $b));
 
         if ($fromDate) {
             $salesQuery->whereDate('sales.created_at', '>=', $fromDate);

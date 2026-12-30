@@ -40,7 +40,7 @@ class InvoiceSeries extends Model
             $padding = $series->padding ?: 4;
 
             // Find highest existing invoice number in sales table for this prefix
-            $lastSale = Sale::where('invoice_no', 'LIKE', $pref . '-%')
+            $lastSale = Sale::withoutGlobalScope('branch')->where('invoice_no', 'LIKE', $pref . '-%')
                 ->orderBy('id', 'desc')
                 ->first();
 
@@ -58,7 +58,7 @@ class InvoiceSeries extends Model
             // If it exists (e.g. from prior syncs or manual entries), loop forward to the next available number.
             do {
                 $candidate = $pref . '-' . str_pad($nextNum, $padding, '0', STR_PAD_LEFT);
-                $exists = Sale::where('invoice_no', $candidate)
+                $exists = Sale::withoutGlobalScope('branch')->where('invoice_no', $candidate)
                     ->orWhere('invoice_no', $candidate . '-LOC')
                     ->exists();
                 if ($exists) {

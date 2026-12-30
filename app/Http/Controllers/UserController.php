@@ -17,8 +17,9 @@ class UserController extends Controller
             $q->where('name', 'superadmin');
         })->get();
         $allRoles = Role::all();
+        $branches = \App\Models\Branch::orderBy('name')->get();
 
-        return view('admin_panel.users.users', compact(['users', 'allRoles']));
+        return view('admin_panel.users.users', compact(['users', 'allRoles', 'branches']));
     }
 
     public function store(Request $request)
@@ -52,6 +53,7 @@ class UserController extends Controller
 
         $user->name = $request->name;
         $user->email = $request->email;
+        $user->branch_id = $request->branch_id ?: null;
         if ($request->filled('password')) {
             $user->password = Hash::make($request->password);
         }

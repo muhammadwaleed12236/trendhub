@@ -62,6 +62,9 @@
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 10%">Code</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 15%">Head / Group</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 20%">Account Title</th>
+                                        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                            <th class="py-3 text-secondary fw-semibold text-uppercase small">Branch</th>
+                                        @endif
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 8%">Type</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 14%">Opening / Current</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small" style="width: 8%">Status</th>
@@ -82,6 +85,9 @@
                                                 @endif
                                             </td>
                                             <td class="fw-bold text-dark">{{ $acc->title }}</td>
+                                            @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                                <td><span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2">{{ $acc->branch->name ?? 'Main Branch' }}</span></td>
+                                            @endif
                                             <td>
                                                 @if ($acc->type == 'Debit')
                                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3">Debit</span>

@@ -442,6 +442,9 @@
                                     <tr>
                                         <th class="py-3 ps-3 rounded-start text-secondary fw-semibold text-uppercase small">Bill#</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Customer</th>
+                                        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                            <th class="py-3 text-secondary fw-semibold text-uppercase small">Branch</th>
+                                        @endif
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Cashier</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">M.Bill</th>
                                         <th class="py-3 text-secondary fw-semibold text-uppercase small">Products</th>

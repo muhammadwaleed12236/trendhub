@@ -2,11 +2,25 @@
 @section('content')
 
     <div class="card shadow-sm border-0">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5>🔄 Stock Transfer List</h5>
-            @can('stock.transfer.create')
-                <a href="{{ route('stock_transfers.create') }}" class="btn btn-primary btn-sm">New Transfer</a>
-            @endcan
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0">🔄 Stock Transfer List</h5>
+            <div class="d-flex align-items-center gap-2">
+                <form method="GET" action="{{ route('stock_transfers.index') }}" class="d-inline-flex align-items-center transferBranchForm">
+                    @include('admin_panel.reporting.partials.branch_filter')
+                </form>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        if (window.jQuery) {
+                            $(document).on('change', '.transferBranchForm select[name="branch_id"]', function () {
+                                $(this).closest('form').submit();
+                            });
+                        }
+                    });
+                </script>
+                @can('stock.transfer.create')
+                    <a href="{{ route('stock_transfers.create') }}" class="btn btn-primary btn-sm">New Transfer</a>
+                @endcan
+            </div>
         </div>
         @if (session('error'))
             <div class="alert alert-danger">{{ session('error') }}</div>

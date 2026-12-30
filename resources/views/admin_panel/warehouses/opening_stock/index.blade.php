@@ -23,16 +23,36 @@
 
             <!-- Opening & Live Stock List -->
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-dark">Warehouse Stock List</h6>
-                    <span class="badge bg-light text-dark border">Total Records: {{ $openingEntries->total() }}</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <form method="GET" action="{{ url('/opening-stock') }}" class="d-inline-flex align-items-center openingBranchForm">
+                            @include('admin_panel.reporting.partials.branch_filter')
+                        </form>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                if (window.jQuery) {
+                                    $(document).on('change', '.openingBranchForm select[name="branch_id"]', function () {
+                                        $(this).closest('form').submit();
+                                    });
+                                }
+                            });
+                        </script>
+                        <span class="badge bg-light text-dark border">Total Records: {{ $openingEntries->total() }}</span>
+                    </div>
                 </div>
+                @php
+                    $__isSuperAdmin = auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('super admin') || auth()->user()->hasRole('super-admin'));
+                @endphp
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
                                     <th class="ps-3">#</th>
+                                    @if($__isSuperAdmin)
+                                        <th>Branch</th>
+                                    @endif
                                     <th>Warehouse</th>
                                     <th>Product</th>
                                     <th class="text-end">Opening Stock</th>
@@ -49,6 +69,9 @@
                                     @endphp
                                     <tr>
                                         <td class="ps-3">{{ $openingEntries->firstItem() + $index }}</td>
+                                        @if($__isSuperAdmin)
+                                            <td><span class="badge bg-info-subtle text-info-emphasis border">{{ $entry->branch->name ?? '—' }}</span></td>
+                                        @endif
                                         <td>
                                             <span class="fw-medium">{{ $whName }}</span>
                                         </td>
@@ -122,7 +145,8 @@
                 @csrf
                 <div class="modal-body">
                     <div class="row g-3 mb-3">
-                        <div class="col-md-5">
+                        @include('admin_panel.vochers.partials.branch_select')
+                        <div class="col-md-4">
                             <label for="warehouse_id" class="form-label fw-semibold">Warehouse <span class="text-danger">*</span></label>
                             <select name="warehouse_id" id="warehouse_id" class="form-control" required>
                                 <option value="">-- Select Warehouse --</option>
@@ -131,7 +155,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-7">
+                        <div class="col-md-5">
                             <label for="opening_date" class="form-label fw-semibold">Date</label>
                             <input type="date" name="opening_date" id="opening_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             <input type="hidden" name="remarks" id="remarks" value="Opening Stock">

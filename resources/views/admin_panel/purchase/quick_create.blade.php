@@ -175,6 +175,11 @@
                             </span>
                         </div>
                     </div>
+                    <div class="card-body pb-0">
+                        <div class="row">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+                    </div>
                     <div class="card-body p-4">
                         <!-- Vendor Row -->
                         <div class="row mb-4">

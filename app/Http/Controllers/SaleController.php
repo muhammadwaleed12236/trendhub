@@ -1415,7 +1415,7 @@ class SaleController extends Controller
                     $manualInvoice = trim($invInput);
 
                     // Check for duplicates - if already taken, auto-generate guaranteed unique free number
-                    $exists = Sale::where('invoice_no', $manualInvoice)->exists();
+                    $exists = Sale::withoutGlobalScope('branch')->where('invoice_no', $manualInvoice)->exists();
                     if ($exists) {
                         $manualInvoice = Sale::generateInvoiceNo();
                     }
@@ -2361,7 +2361,7 @@ class SaleController extends Controller
             $invoiceNo = 'INV-'.str_pad($lastId, 4, '0', STR_PAD_LEFT);
 
             // Check if this invoice number already exists
-            $exists = \App\Models\Sale::where('invoice_no', $invoiceNo)->exists();
+            $exists = \App\Models\Sale::withoutGlobalScope('branch')->where('invoice_no', $invoiceNo)->exists();
 
             if (! $exists) {
                 return $invoiceNo;

@@ -635,6 +635,7 @@ class StockAdjustmentController extends Controller
         $variantLabel = $targetVariant ? $targetVariant['display_label'] : ($variantName ?: null);
         // Log Stock Movement
         DB::table('stock_movements')->insert([
+            'branch_id'    => \App\Traits\BelongsToBranch::resolveActiveBranchId() ?? 1,
             'product_id'   => $product->id,
             'type'         => 'adjustment',
             'qty'          => $deltaQty,

@@ -28,6 +28,9 @@
                 <span class="fw-medium text-dark">{{ $purchase->vendor->name ?? 'N/A' }}</span>
             </div>
         </td>
+        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+            <td><span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2">{{ $purchase->branch->name ?? 'Main Branch' }}</span></td>
+        @endif
         <td class="text-muted small">
             {{ $purchase->warehouse->warehouse_name ?? 'N/A' }}
         </td>

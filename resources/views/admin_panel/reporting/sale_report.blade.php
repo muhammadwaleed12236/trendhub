@@ -170,8 +170,10 @@
                     </select>
                 </div>
 
+                @include('admin_panel.reporting.partials.branch_filter')
+
                 {{-- Search Input --}}
-                <div class="flex-grow-1" style="min-width: 210px; margin-right: 18px;">
+                <div class="flex-grow-1" style="min-width: 120px; max-width: 190px; margin-right: 8px;">
                     <div class="position-relative">
                         <i class="fas fa-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; pointer-events: none;"></i>
                         <input type="text" class="form-control form-control-sm searchProductInput" placeholder="Search Product / Size / Invoice / Customer…" style="height: 36px; font-size: .80rem; border-radius: 6px; padding-left: 34px;">
@@ -196,6 +198,7 @@
         <div class="card-body p-3">
             <form id="SaleFilterFormMob">
                 <div class="row g-2">
+                    @include('admin_panel.reporting.partials.branch_filter')
                     <div class="col-12 mb-1">
                         <span class="fw-bold text-dark fs-6">
                             <i class="fas fa-chart-line text-primary me-2"></i>Sale Report

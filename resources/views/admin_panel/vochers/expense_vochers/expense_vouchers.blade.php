@@ -312,6 +312,10 @@
                             </div>
                         </div>
 
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+
                         {{-- Section 1: Header / Voucher Info --}}
                         <div class="section-bar">1. Voucher &amp; Source Details</div>
                         <div class="row g-2 mb-2">
@@ -344,6 +348,10 @@
                             </div>
                         </div>
 
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+
                         <div class="row g-2 mb-3">
                             <div class="col-6 col-md-3 col-lg-2">
                                 <label class="ex-label">Account Code</label>
@@ -360,6 +368,10 @@
                                 <label class="ex-label">Global Remarks / Description</label>
                                 <input type="text" name="remarks" class="ex-input" id="remarks" placeholder="Description of expense payment...">
                             </div>
+                        </div>
+
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
                         </div>
 
                         {{-- Section 2: Excel Expense Grid --}}
@@ -421,6 +433,10 @@
                             </div>
                         </div>
 
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
+                        </div>
+
                         {{-- Bottom Total & Summary Bar --}}
                         <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top flex-wrap gap-2">
                             <div class="text-muted small">
@@ -438,6 +454,10 @@
                                     <i class="bi bi-check-circle-fill me-2" style="margin-right: 8px;"></i> Save Expense
                                 </button>
                             </div>
+                        </div>
+
+                        <div class="row mb-2">
+                            @include('admin_panel.vochers.partials.branch_select')
                         </div>
 
                         {{-- Hidden dummy fields for controller compatibility --}}

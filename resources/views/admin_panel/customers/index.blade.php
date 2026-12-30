@@ -36,6 +36,9 @@
                         <tr>
                             <th>Customer ID</th>
                             <th>Name</th>
+                            @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                <th>Branch</th>
+                            @endif
                             <th>Mobile</th>
                             <th>Credit Limit</th>
                             <th>Status</th>
@@ -48,6 +51,9 @@
                             <tr>
                                 <td>{{ $customer->customer_id }}</td>
                                 <td>{{ $customer->customer_name }}</td>
+                                @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                    <td><span class="badge bg-info text-white">{{ $customer->branch->name ?? 'Main Branch' }}</span></td>
+                                @endif
                                 <td>{{ $customer->mobile }}</td>
                                 <td>{{ $customer->balance_range == 0 ? 'Unlimited' : number_format($customer->balance_range, 0) }}</td>
                                 <td>{{ $customer->status }}</td>

@@ -11,11 +11,25 @@
                         <h4 class="fw-bold mb-0 text-dark">Payment Vouchers</h4>
                         <p class="text-muted mb-0 small">View and manage all payment vouchers</p>
                     </div>
-                    @can('payment.voucher.create')
-                        <a class="btn btn-primary shadow-sm fw-bold d-inline-flex align-items-center" href="{{ route('Payment_vochers') }}" style="height: 38px; border-radius: 6px;">
-                            <i class="fas fa-plus mr-1" style="margin-right: 5px;"></i> Add Payment Voucher
-                        </a>
-                    @endcan
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <form method="GET" action="{{ route('all_Payment_vochers') }}" class="d-inline-flex align-items-center voucherBranchForm">
+                            @include('admin_panel.reporting.partials.branch_filter')
+                        </form>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                if (window.jQuery) {
+                                    $(document).on('change', '.voucherBranchForm select[name="branch_id"]', function () {
+                                        $(this).closest('form').submit();
+                                    });
+                                }
+                            });
+                        </script>
+                        @can('payment.voucher.create')
+                            <a class="btn btn-primary shadow-sm fw-bold d-inline-flex align-items-center" href="{{ route('Payment_vochers') }}" style="height: 38px; border-radius: 6px;">
+                                <i class="fas fa-plus mr-1" style="margin-right: 5px;"></i> Add Payment Voucher
+                            </a>
+                        @endcan
+                    </div>
                 </div>
                 <div class="card shadow border-0 rounded-4">
                     <div class="card-body">

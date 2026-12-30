@@ -222,6 +222,10 @@
                         </div>
                     </div>
 
+                    <div class="row px-4 pt-3">
+                        @include('admin_panel.vochers.partials.branch_select')
+                    </div>
+
                     <!-- Form Content Grid -->
                     <div class="form-grid">
 

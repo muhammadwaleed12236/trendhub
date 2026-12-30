@@ -310,7 +310,7 @@ class PurchaseController extends Controller
                 : 'PUR-001';
 
             $purchase = Purchase::create([
-                'branch_id' => 1,
+                'branch_id' => \App\Traits\BelongsToBranch::resolveActiveBranchId() ?? 1,
                 'warehouse_id' => (int) $validated['warehouse_id'],
                 'vendor_id' => $vendorId,
                 'purchase_date' => now(),
@@ -767,7 +767,7 @@ class PurchaseController extends Controller
                 ? 'PUR-'.str_pad(((int) preg_replace('/[^0-9]/', '', $lastInvoice)) + 1, 3, '0', STR_PAD_LEFT)
                 : 'PUR-001';
 
-            $branchId = (int) ($validated['branch_id'] ?? 1);                 // ✅ use real branch
+            $branchId = (int) ($validated['branch_id'] ?? \App\Traits\BelongsToBranch::resolveActiveBranchId() ?? 1); // ✅ use real branch
             $warehouseId = (int) $validated['warehouse_id'];
 
             // Status Logic
@@ -2209,7 +2209,7 @@ class PurchaseController extends Controller
             $gpNumbers = $gatepasses->map(fn ($g) => $g->gatepass_no ?? ('GP-' . str_pad($g->id, 4, '0', STR_PAD_LEFT)))->implode(', ');
 
             $purchase = Purchase::create([
-                'branch_id' => $gatepasses->first()->branch_id ?? 1,
+                'branch_id' => $gatepasses->first()->branch_id ?? \App\Traits\BelongsToBranch::resolveActiveBranchId() ?? 1,
                 'warehouse_id' => $gatepasses->first()->warehouse_id ?? 1,
                 'vendor_id' => $request->vendor_id,
                 'purchase_date' => $request->purchase_date,

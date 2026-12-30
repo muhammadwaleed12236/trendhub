@@ -68,6 +68,9 @@
                 <span class="fw-medium text-dark">{{ optional($sale->customer_relation)->customer_name ?? 'N/A' }}</span>
             </div>
         </td>
+        @if(auth()->check() && auth()->user()->hasRole('Super Admin'))
+            <td><span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2">{{ $sale->branch->name ?? 'Main Branch' }}</span></td>
+        @endif
         <td>
             <span class="badge bg-light text-dark border px-2 py-1" style="font-size: 11px; white-space: nowrap;">
                 <i class="fas fa-user-circle text-primary me-1"></i>{{ optional($sale->user)->name ?? 'System' }}

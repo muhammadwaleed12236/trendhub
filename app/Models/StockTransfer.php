@@ -1,12 +1,13 @@
 <?php
 namespace App\Models;
 
+use App\Traits\BelongsToBranch;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class StockTransfer extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToBranch;
 
   protected $fillable = [
     'from_warehouse_id',
